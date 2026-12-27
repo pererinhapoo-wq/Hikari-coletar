@@ -1,0 +1,66 @@
+{
+  "job": {
+    "id": "job-1798411996476",
+    "scope": "full_catalog",
+    "status": "paused",
+    "startedAt": "2026-12-27T22:53:16.476Z",
+    "updatedAt": "2026-12-27T22:53:24.632Z",
+    "finishedAt": null,
+    "currentPage": 1,
+    "totalPages": 127,
+    "processedItems": 200,
+    "targetItems": null,
+    "requestsSent": 5,
+    "retries": 0,
+    "duplicatesMerged": 112,
+    "rateLimitRemaining": 25,
+    "rateLimitResetAt": null,
+    "lastError": null,
+    "message": "Coleta pausada com checkpoint salvo. Partições pendentes: 127 · falhas: 0.",
+    "isCompleteResult": false,
+    "pendingSummary": "Partições pendentes: 127 · falhas: 0.",
+    "checkpoint": {
+      "scope": "full_catalog",
+      "currentPage": 1,
+      "lastPage": null,
+      "perPage": 50,
+      "maxPages": null,
+      "processedItems": 200,
+      "failedPages": [],
+      "cursorIds": [],
+      "cursorIndex": 0,
+      "charPage": 1,
+      "staffPage": 1,
+      "season": "FALL",
+      "seasonYear": 2026,
+      "sort": "ID",
+      "vaLanguage": null,
+      "includeAdult": true,
+      "updatedAt": "2026-12-27T22:53:24.632Z"
+    },
+    "logs": [
+      {
+        "at": "2026-12-27T22:53:24.632Z",
+        "level": "warn",
+        "message": "Coleta pausada com checkpoint salvo. Partições pendentes: 127 · falhas: 0."
+      },
+      {
+        "at": "2026-12-27T22:53:24.525Z",
+        "level": "warn",
+        "message": "Pausa solicitada — gravando checkpoint exato após a página atual."
+      },
+      {
+        "at": "2026-12-27T22:53:16.598Z",
+        "level": "info",
+        "message": "Maior ID real detectado no AniList: #221686."
+      },
+      {
+        "at": "2026-12-27T22:53:16.476Z",
+        "level": "info",
+        "message": "Iniciando (full_catalog)..."
+      }
+    ]
+  },
+  "duplicatesDetected": 147,
+  "lastUpdatedAt": "2026-12-27T22:53:24.604Z"
+}

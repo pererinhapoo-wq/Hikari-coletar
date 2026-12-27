@@ -1,0 +1,172 @@
+{
+  "generatedAt": "2026-12-27T22:53:24.604Z",
+  "totals": {
+    "animes": 210,
+    "personagens": 50,
+    "pessoas": 95,
+    "dubladores": 48,
+    "estudios": 95,
+    "temporadas": 59,
+    "episodios": 210,
+    "calendario": 25,
+    "relacoes": 632,
+    "public-read": 210
+  },
+  "completenessStatus": "in_progress",
+  "duplicatesDetected": 147,
+  "catalogCoverage": {
+    "partitionsTotal": 127,
+    "partitionsCompleted": 0,
+    "partitionsSubdivided": 0,
+    "partitionsPending": 127,
+    "partitionsFailed": 0,
+    "totalProcessedIncludingRevisits": 200,
+    "totalUniqueAnimes": 210,
+    "animesPendingEntities": 210,
+    "animesFailedEntities": 0,
+    "animesPendingKitsuBanner": 207,
+    "lastSyncedUpdatedAt": 1798408932
+  },
+  "incompleteAnimes": {
+    "missingDescription": 7,
+    "missingIdMal": 1,
+    "missingCover": 0,
+    "missingKitsuBanner": 207,
+    "missingEpisodes": 2,
+    "missingGenres": 20,
+    "missingScore": 11
+  },
+  "kitsuCoverage": {
+    "checked": 3,
+    "matched": 3,
+    "withBanner": 3,
+    "missing": 207
+  },
+  "orphanChecks": {
+    "relationsMissingMedia": 0,
+    "calendarMissingMedia": 24
+  },
+  "samples": {
+    "missingDescription": [
+      {
+        "id": 6303,
+        "label": "Perman",
+        "issue": "Sinopse ausente"
+      },
+      {
+        "id": 7526,
+        "label": "Ousama no Shippo",
+        "issue": "Sinopse ausente"
+      },
+      {
+        "id": 7527,
+        "label": "Ponsuke no Udekurabe",
+        "issue": "Sinopse ausente"
+      },
+      {
+        "id": 8663,
+        "label": "KISS KISS KISS",
+        "issue": "Sinopse ausente"
+      },
+      {
+        "id": 10756,
+        "label": "Shitakiri Suzume",
+        "issue": "Sinopse ausente"
+      },
+      {
+        "id": 12807,
+        "label": "Wonder-kun no Hatsu Yume Uchuu Ryokou",
+        "issue": "Sinopse ausente"
+      },
+      {
+        "id": 12895,
+        "label": "Uchuu Shounen Soran (Movie)",
+        "issue": "Sinopse ausente"
+      }
+    ],
+    "missingIdMal": [
+      {
+        "id": 6852,
+        "label": "Ahiru no Otegara",
+        "issue": "Sem idMal para mapeamento"
+      }
+    ],
+    "missingKitsuBanner": [
+      {
+        "id": 1535,
+        "label": "Death Note",
+        "issue": "Banner Kitsu pendente ou indisponível"
+      },
+      {
+        "id": 21459,
+        "label": "My Hero Academia",
+        "issue": "Banner Kitsu pendente ou indisponível"
+      },
+      {
+        "id": 11061,
+        "label": "Hunter x Hunter (2011)",
+        "issue": "Banner Kitsu pendente ou indisponível"
+      },
+      {
+        "id": 21087,
+        "label": "One-Punch Man",
+        "issue": "Banner Kitsu pendente ou indisponível"
+      },
+      {
+        "id": 21,
+        "label": "ONE PIECE",
+        "issue": "Banner Kitsu pendente ou indisponível"
+      },
+      {
+        "id": 20605,
+        "label": "Tokyo Ghoul",
+        "issue": "Banner Kitsu pendente ou indisponível"
+      },
+      {
+        "id": 20958,
+        "label": "Attack on Titan Season 2",
+        "issue": "Banner Kitsu pendente ou indisponível"
+      },
+      {
+        "id": 1044,
+        "label": "The Little Norse Prince",
+        "issue": "Banner Kitsu pendente ou indisponível"
+      },
+      {
+        "id": 1445,
+        "label": "Speed Racer",
+        "issue": "Banner Kitsu pendente ou indisponível"
+      },
+      {
+        "id": 1497,
+        "label": "Tales of the Street Corner",
+        "issue": "Banner Kitsu pendente ou indisponível"
+      },
+      {
+        "id": 1547,
+        "label": "Obake no Q-tarou",
+        "issue": "Banner Kitsu pendente ou indisponível"
+      },
+      {
+        "id": 1550,
+        "label": "Attack No.1",
+        "issue": "Banner Kitsu pendente ou indisponível"
+      },
+      {
+        "id": 1572,
+        "label": "Kimba the White Lion",
+        "issue": "Banner Kitsu pendente ou indisponível"
+      },
+      {
+        "id": 1982,
+        "label": "Male",
+        "issue": "Banner Kitsu pendente ou indisponível"
+      },
+      {
+        "id": 1984,
+        "label": "Memory",
+        "issue": "Banner Kitsu pendente ou indisponível"
+      }
+    ]
+  }
+}
