@@ -1,3 +1,4 @@
+import netlify from '@netlify/vite-plugin-tanstack-start';
 import tailwindcss from '@tailwindcss/vite';
 import { tanstackStart } from '@tanstack/react-start/plugin/vite';
 import react from '@vitejs/plugin-react';
@@ -9,6 +10,9 @@ export default defineConfig(() => {
   return {
     plugins: [
       tanstackStart(),
+      // Publica SSR, server functions e rotas /api como função da Netlify.
+      // O servidor lê data/ do disco em runtime, então os arquivos vão junto.
+      netlify({ config: { includedFiles: ['data/**'] } }),
       react(),
       tailwindcss(),
       {
