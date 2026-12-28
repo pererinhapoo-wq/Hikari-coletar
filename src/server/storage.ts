@@ -358,14 +358,80 @@ class LocalStore {
     };
   }
 
+  private mergeRecordPreservingExisting<T extends Record<string, any>>(existing: T, incoming: T): T {
+    const merged: Record<string, any> = { ...existing };
+    for (const [key, value] of Object.entries(incoming)) {
+      if (value === null || value === undefined) continue;
+      if (Array.isArray(value)) {
+        if (value.length > 0 || !Array.isArray(existing[key]) || existing[key].length === 0) {
+          merged[key] = value;
+        }
+        continue;
+      }
+      if (typeof value === 'object' && existing[key] && typeof existing[key] === 'object' && !Array.isArray(existing[key])) {
+        merged[key] = this.mergeRecordPreservingExisting(existing[key], value);
+        continue;
+      }
+      merged[key] = value;
+    }
+    return merged as T;
+  }
+
   public upsertAnime(incoming: AnimeRecord): boolean {
     const existing = this.animes.get(incoming.id);
     if (existing) {
       this.duplicatesDetected++;
-      this.animes.set(incoming.id, { ...existing, ...incoming });
+      this.animes.set(incoming.id, this.mergeRecordPreservingExisting(existing, incoming));
       return false;
     }
     this.animes.set(incoming.id, incoming);
+    return true;
+  }
+
+  public upsertCharacter(incoming: CharacterRecord): boolean {
+    const existing = this.personagens.get(incoming.id);
+    if (existing) {
+      this.duplicatesDetected++;
+      this.personagens.set(incoming.id, this.mergeRecordPreservingExisting(existing, incoming));
+      return false;
+    }
+    this.personagens.set(incoming.id, incoming);
+    return true;
+  }
+
+  public upsertPerson(incoming: PersonRecord): boolean {
+    const existing = this.pessoas.get(incoming.id);
+    if (existing) {
+      this.duplicatesDetected++;
+      this.pessoas.set(incoming.id, this.mergeRecordPreservingExisting(existing, incoming));
+      return false;
+    }
+    this.pessoas.set(incoming.id, incoming);
+    return true;
+  }
+
+  public upsertStudio(incoming: StudioRecord): boolean {
+    const existing = this.estudios.get(incoming.id);
+    if (existing) {
+      const mergedMediaIds = Array.from(new Set([...(existing.mediaIds || []), ...(incoming.mediaIds || [])]));
+      this.estudios.set(incoming.id, {
+        ...this.mergeRecordPreservingExisting(existing, incoming),
+        mediaIds: mergedMediaIds,
+      });
+      return false;
+    }
+    this.estudios.set(incoming.id, incoming);
+    return true;
+  }
+
+  public upsertTag(incoming: { id: string | number; name: string; slug: string; totalMediaCount: number; collectedAt: string }): boolean {
+    const key = String(incoming.id);
+    const existing = this.tags.get(key);
+    if (existing) {
+      this.tags.set(key, this.mergeRecordPreservingExisting(existing, incoming));
+      return false;
+    }
+    this.tags.set(key, incoming);
     return true;
   }
 
@@ -488,7 +554,7 @@ class LocalStore {
   }
 
   public async persistDatasets(keys?: DatasetKey[]): Promise<void> {
-    const targets = keys ?? (Object.keys(FILE_KEYS).filter(k => k in TURSO_EXPORT_MAP || k === 'public-read') as DatasetKey[]);
+    const targets = keys ?? (TURSO_EXPORT_MAP.map((entry) => entry.key) as DatasetKey[]);
 
     for (const key of targets) {
       const blobKey = FILE_KEYS[key] || `${key}.ndjson`;

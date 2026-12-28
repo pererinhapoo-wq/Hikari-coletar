@@ -16,9 +16,33 @@ import type {
 } from '../lib/types';
 
 const KITSU_BASE = 'https://kitsu.io/api/edge';
+export const KITSU_MAX_PAGE_LIMIT = 20;
+export const KITSU_MAX_CONCURRENCY = 10;
+export const KITSU_DEFAULT_CONCURRENCY = 10;
+const DEFAULT_TIMEOUT_MS = 15000;
+const DEFAULT_MAX_RETRIES = 4;
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function parseRetryAfterMs(headerVal: string | null): number | null {
+  if (!headerVal) return null;
+  const trimmed = headerVal.trim();
+  const seconds = Number(trimmed);
+  if (Number.isFinite(seconds) && seconds >= 0) {
+    return Math.ceil(seconds * 1000);
+  }
+  const parsedDate = Date.parse(trimmed);
+  if (Number.isFinite(parsedDate)) {
+    return Math.max(0, parsedDate - Date.now());
+  }
+  return null;
+}
+
+function clampPageLimit(limit: number): number {
+  if (!Number.isFinite(limit)) return KITSU_MAX_PAGE_LIMIT;
+  return Math.max(1, Math.min(KITSU_MAX_PAGE_LIMIT, Math.floor(limit)));
 }
 
 export interface KitsuRateLimitSnapshot {
@@ -27,77 +51,311 @@ export interface KitsuRateLimitSnapshot {
   resetAt: number;
 }
 
+export interface KitsuPageResult<T = any> {
+  ok: boolean;
+  data: T[];
+  included: any[];
+  meta: { count: number };
+  links?: { next?: string };
+  error?: string;
+  status?: number;
+  notFound?: boolean;
+}
+
+interface KitsuFetchResult<T> {
+  ok: boolean;
+  data: T | null;
+  status?: number;
+  notFound?: boolean;
+  error?: string;
+}
+
+export interface KitsuClientStats {
+  totalRequests: number;
+  totalRetries: number;
+  total429: number;
+  totalTimeouts: number;
+  totalFailures: number;
+  dedupedRequests: number;
+  effectiveConcurrency: number;
+  maxConcurrency: number;
+  lastRetryAfterMs: number | null;
+}
+
 export class KitsuClient {
   private lastRequestAt = 0;
-  private minIntervalMs = 250;
+  private minIntervalMs = 0;
+  private maxConcurrency: number;
+  private effectiveConcurrency: number;
+  private activeRequests = 0;
+  private waitQueue: Array<() => void> = [];
+  private cooldownUntil = 0;
+  private consecutiveSuccesses = 0;
+  private paceChain: Promise<void> = Promise.resolve();
+  private inFlight = new Map<string, Promise<KitsuFetchResult<any>>>();
+
   public totalRequests = 0;
   public totalRetries = 0;
+  public total429 = 0;
+  public totalTimeouts = 0;
+  public totalFailures = 0;
+  public dedupedRequests = 0;
+  public lastRetryAfterMs: number | null = null;
   public lastRateLimit: KitsuRateLimitSnapshot = {
     limit: 100,
     remaining: 99,
     resetAt: Date.now() + 60000,
   };
 
-  private async fetchJson<T>(url: string, signal?: AbortSignal): Promise<T | null> {
-    const elapsed = Date.now() - this.lastRequestAt;
-    if (elapsed < this.minIntervalMs) {
-      await sleep(this.minIntervalMs - elapsed);
+  constructor(options?: { maxConcurrency?: number; minIntervalMs?: number }) {
+    const requested = options?.maxConcurrency ?? KITSU_DEFAULT_CONCURRENCY;
+    this.maxConcurrency = Math.max(1, Math.min(KITSU_MAX_CONCURRENCY, Math.floor(requested)));
+    this.effectiveConcurrency = this.maxConcurrency;
+    this.minIntervalMs = Math.max(0, options?.minIntervalMs ?? 0);
+  }
+
+  public getConcurrency(): number {
+    return this.effectiveConcurrency;
+  }
+
+  public getMaxConcurrency(): number {
+    return this.maxConcurrency;
+  }
+
+  public getStats(): KitsuClientStats {
+    return {
+      totalRequests: this.totalRequests,
+      totalRetries: this.totalRetries,
+      total429: this.total429,
+      totalTimeouts: this.totalTimeouts,
+      totalFailures: this.totalFailures,
+      dedupedRequests: this.dedupedRequests,
+      effectiveConcurrency: this.effectiveConcurrency,
+      maxConcurrency: this.maxConcurrency,
+      lastRetryAfterMs: this.lastRetryAfterMs,
+    };
+  }
+
+  private async acquireSlot(signal?: AbortSignal): Promise<void> {
+    if (signal?.aborted) throw new Error('Operação Kitsu interrompida.');
+    if (this.activeRequests < this.effectiveConcurrency) {
+      this.activeRequests++;
+      return;
     }
-    this.lastRequestAt = Date.now();
-    this.totalRequests++;
+    await new Promise<void>((resolve, reject) => {
+      const onAbort = () => {
+        const idx = this.waitQueue.indexOf(grant);
+        if (idx >= 0) this.waitQueue.splice(idx, 1);
+        reject(new Error('Operação Kitsu interrompida.'));
+      };
+      const grant = () => {
+        signal?.removeEventListener('abort', onAbort);
+        this.activeRequests++;
+        resolve();
+      };
+      signal?.addEventListener('abort', onAbort, { once: true });
+      this.waitQueue.push(grant);
+    });
+  }
 
-    for (let attempt = 0; attempt < 3; attempt++) {
-      if (signal?.aborted) throw new Error('Operação Kitsu interrompida.');
-      try {
-        const res = await fetch(url, {
-          headers: {
-            Accept: 'application/vnd.api+json',
-          },
-          signal,
-        });
+  private releaseSlot(): void {
+    this.activeRequests = Math.max(0, this.activeRequests - 1);
+    while (this.activeRequests < this.effectiveConcurrency && this.waitQueue.length > 0) {
+      const next = this.waitQueue.shift();
+      next?.();
+    }
+  }
 
-        const remainingHeader = res.headers.get('X-RateLimit-Remaining');
-        if (remainingHeader) {
-          this.lastRateLimit.remaining = parseInt(remainingHeader, 10) || 99;
-        }
-
-        if (res.status === 429) {
-          this.totalRetries++;
-          await sleep(2000 * (attempt + 1));
+  private async waitForCooldownAndPace(signal?: AbortSignal): Promise<void> {
+    const turn = this.paceChain.then(async () => {
+      while (true) {
+        if (signal?.aborted) throw new Error('Operação Kitsu interrompida.');
+        const now = Date.now();
+        const cooldownWait = this.cooldownUntil - now;
+        if (cooldownWait > 0) {
+          await sleep(Math.min(cooldownWait, 500));
           continue;
         }
-        if (res.status === 404) return null;
-        if (!res.ok) {
-          if (attempt === 2) return null;
-          this.totalRetries++;
-          await sleep(1000 * (attempt + 1));
-          continue;
+        const intervalWait = this.minIntervalMs - (now - this.lastRequestAt);
+        if (intervalWait > 0) {
+          await sleep(intervalWait);
         }
-        return (await res.json()) as T;
-      } catch (err) {
-        if (signal?.aborted) throw err;
-        if (attempt === 2) return null;
-        this.totalRetries++;
-        await sleep(1000 * (attempt + 1));
+        this.lastRequestAt = Date.now();
+        break;
       }
+    });
+    this.paceChain = turn.catch(() => {});
+    return turn;
+  }
+
+  private stepDownConcurrency(): void {
+    if (this.effectiveConcurrency > 5) {
+      this.effectiveConcurrency = 5;
+    } else if (this.effectiveConcurrency > 3) {
+      this.effectiveConcurrency = 3;
+    } else if (this.effectiveConcurrency > 1) {
+      this.effectiveConcurrency = 1;
     }
-    return null;
+    this.consecutiveSuccesses = 0;
+  }
+
+  private maybeRecoverConcurrency(): void {
+    this.consecutiveSuccesses++;
+    if (this.effectiveConcurrency < this.maxConcurrency && this.consecutiveSuccesses >= 40) {
+      if (this.effectiveConcurrency < 3 && this.maxConcurrency >= 3) {
+        this.effectiveConcurrency = 3;
+      } else if (this.effectiveConcurrency < 5 && this.maxConcurrency >= 5) {
+        this.effectiveConcurrency = 5;
+      } else if (this.effectiveConcurrency < this.maxConcurrency) {
+        this.effectiveConcurrency = this.maxConcurrency;
+      }
+      this.consecutiveSuccesses = 0;
+    }
+  }
+
+  private async fetchJsonResult<T>(url: string, signal?: AbortSignal): Promise<KitsuFetchResult<T>> {
+    const existing = this.inFlight.get(url);
+    if (existing) {
+      this.dedupedRequests++;
+      return existing as Promise<KitsuFetchResult<T>>;
+    }
+
+    const requestPromise = (async (): Promise<KitsuFetchResult<T>> => {
+      await this.acquireSlot(signal);
+      try {
+        let lastError = 'Falha desconhecida na API Kitsu.';
+        let lastStatus: number | undefined;
+
+        for (let attempt = 0; attempt < DEFAULT_MAX_RETRIES; attempt++) {
+          if (signal?.aborted) throw new Error('Operação Kitsu interrompida.');
+          await this.waitForCooldownAndPace(signal);
+          this.totalRequests++;
+
+          const timeoutCtrl = new AbortController();
+          const timer = setTimeout(() => timeoutCtrl.abort(), DEFAULT_TIMEOUT_MS);
+          const combinedSignal = signal
+            ? AbortSignal.any([signal, timeoutCtrl.signal])
+            : timeoutCtrl.signal;
+
+          try {
+            const res = await fetch(url, {
+              headers: {
+                Accept: 'application/vnd.api+json',
+              },
+              signal: combinedSignal,
+            });
+            clearTimeout(timer);
+            lastStatus = res.status;
+
+            const remainingHeader = res.headers.get('X-RateLimit-Remaining');
+            if (remainingHeader) {
+              const parsed = parseInt(remainingHeader, 10);
+              if (Number.isFinite(parsed)) {
+                this.lastRateLimit.remaining = parsed;
+              }
+            }
+            const limitHeader = res.headers.get('X-RateLimit-Limit');
+            if (limitHeader) {
+              const parsed = parseInt(limitHeader, 10);
+              if (Number.isFinite(parsed)) {
+                this.lastRateLimit.limit = parsed;
+              }
+            }
+
+            if (res.status === 429) {
+              this.total429++;
+              this.lastRateLimit.remaining = 0;
+              const retryAfterMs = parseRetryAfterMs(res.headers.get('Retry-After'));
+              this.lastRetryAfterMs = retryAfterMs;
+              const jitter = Math.floor(Math.random() * 350);
+              const backoffMs =
+                retryAfterMs !== null
+                  ? retryAfterMs + jitter
+                  : Math.min(30000, 1500 * Math.pow(2, attempt)) + jitter;
+              this.cooldownUntil = Math.max(this.cooldownUntil, Date.now() + backoffMs);
+              this.lastRateLimit.resetAt = this.cooldownUntil;
+              this.stepDownConcurrency();
+              lastError = `HTTP 429 Rate Limit (backoff ${backoffMs}ms)`;
+              if (attempt === DEFAULT_MAX_RETRIES - 1) {
+                this.totalFailures++;
+                return { ok: false, data: null, status: 429, error: lastError };
+              }
+              this.totalRetries++;
+              await sleep(backoffMs);
+              continue;
+            }
+
+            if (res.status === 404) {
+              return { ok: true, data: null, status: 404, notFound: true };
+            }
+
+            if (!res.ok) {
+              lastError = `HTTP ${res.status} em ${url}`;
+              const isRetryable = res.status >= 500 || res.status === 408;
+              if (!isRetryable || attempt === DEFAULT_MAX_RETRIES - 1) {
+                this.totalFailures++;
+                return { ok: false, data: null, status: res.status, error: lastError };
+              }
+              this.totalRetries++;
+              const backoffMs = Math.min(15000, 1000 * Math.pow(2, attempt)) + Math.floor(Math.random() * 250);
+              await sleep(backoffMs);
+              continue;
+            }
+
+            const json = (await res.json()) as T;
+            this.maybeRecoverConcurrency();
+            return { ok: true, data: json, status: res.status };
+          } catch (err) {
+            clearTimeout(timer);
+            if (signal?.aborted) throw err;
+            const isTimeout = err instanceof Error && err.name === 'AbortError';
+            if (isTimeout) {
+              this.totalTimeouts++;
+              lastError = `Timeout (${DEFAULT_TIMEOUT_MS}ms) em ${url}`;
+            } else {
+              lastError = err instanceof Error ? err.message : 'Erro de rede';
+            }
+            if (attempt === DEFAULT_MAX_RETRIES - 1) {
+              this.totalFailures++;
+              return { ok: false, data: null, status: lastStatus, error: lastError };
+            }
+            this.totalRetries++;
+            const backoffMs = Math.min(15000, 1000 * Math.pow(2, attempt)) + Math.floor(Math.random() * 250);
+            await sleep(backoffMs);
+          }
+        }
+
+        this.totalFailures++;
+        return { ok: false, data: null, status: lastStatus, error: lastError };
+      } finally {
+        this.releaseSlot();
+      }
+    })();
+
+    this.inFlight.set(url, requestPromise);
+    try {
+      return await requestPromise;
+    } finally {
+      this.inFlight.delete(url);
+    }
   }
 
   public async fetchAnimePage(
     offset = 0,
-    limit = 20, // Kitsu maximum page limit is 20
+    limit = KITSU_MAX_PAGE_LIMIT,
     sort = '-popularityRank',
     filterParams?: Record<string, string>,
     signal?: AbortSignal,
-  ): Promise<{ data: any[]; included: any[]; meta: { count: number }; links?: { next?: string } }> {
-    let url = `${KITSU_BASE}/anime?page[limit]=${limit}&page[offset]=${offset}&sort=${sort}&include=categories,productions.company`;
+  ): Promise<KitsuPageResult> {
+    const safeLimit = clampPageLimit(limit);
+    const safeOffset = Math.max(0, Math.floor(offset));
+    let url = `${KITSU_BASE}/anime?page[limit]=${safeLimit}&page[offset]=${safeOffset}&sort=${encodeURIComponent(sort)}&include=categories,productions.company`;
     if (filterParams) {
       for (const [k, v] of Object.entries(filterParams)) {
         if (v) url += `&filter[${k}]=${encodeURIComponent(v)}`;
       }
     }
-    const json = await this.fetchJson<{
+    const res = await this.fetchJsonResult<{
       data?: any[];
       meta?: { count: number };
       included?: any[];
@@ -105,37 +363,120 @@ export class KitsuClient {
     }>(url, signal);
 
     return {
-      data: json?.data ?? [],
-      included: json?.included ?? [],
-      meta: { count: json?.meta?.count ?? 0 },
-      links: json?.links,
+      ok: res.ok,
+      data: res.data?.data ?? [],
+      included: res.data?.included ?? [],
+      meta: { count: res.data?.meta?.count ?? 0 },
+      links: res.data?.links,
+      error: res.error,
+      status: res.status,
+      notFound: res.notFound,
     };
   }
 
-  public async fetchCharactersPage(offset = 0, limit = 20, signal?: AbortSignal): Promise<{ data: any[]; meta: { count: number } }> {
-    const url = `${KITSU_BASE}/characters?page[limit]=${limit}&page[offset]=${offset}&sort=-favoritesCount`;
-    const json = await this.fetchJson<{ data?: any[]; meta?: { count: number } }>(url, signal);
+  public async fetchCharactersPage(
+    offset = 0,
+    limit = KITSU_MAX_PAGE_LIMIT,
+    signal?: AbortSignal,
+  ): Promise<KitsuPageResult> {
+    const safeLimit = clampPageLimit(limit);
+    const safeOffset = Math.max(0, Math.floor(offset));
+    // Note: Kitsu API rejects sort=-favoritesCount on /characters with HTTP 400
+    const url = `${KITSU_BASE}/characters?page[limit]=${safeLimit}&page[offset]=${safeOffset}`;
+    const res = await this.fetchJsonResult<{ data?: any[]; meta?: { count: number }; links?: { next?: string } }>(url, signal);
     return {
-      data: json?.data ?? [],
-      meta: { count: json?.meta?.count ?? 0 },
+      ok: res.ok,
+      data: res.data?.data ?? [],
+      included: [],
+      meta: { count: res.data?.meta?.count ?? 0 },
+      links: res.data?.links,
+      error: res.error,
+      status: res.status,
+      notFound: res.notFound,
     };
   }
 
-  public async fetchPeoplePage(offset = 0, limit = 20, signal?: AbortSignal): Promise<{ data: any[]; meta: { count: number } }> {
-    const url = `${KITSU_BASE}/people?page[limit]=${limit}&page[offset]=${offset}`;
-    const json = await this.fetchJson<{ data?: any[]; meta?: { count: number } }>(url, signal);
+  public async fetchPeoplePage(
+    offset = 0,
+    limit = KITSU_MAX_PAGE_LIMIT,
+    signal?: AbortSignal,
+  ): Promise<KitsuPageResult> {
+    const safeLimit = clampPageLimit(limit);
+    const safeOffset = Math.max(0, Math.floor(offset));
+    const url = `${KITSU_BASE}/people?page[limit]=${safeLimit}&page[offset]=${safeOffset}`;
+    const res = await this.fetchJsonResult<{ data?: any[]; meta?: { count: number }; links?: { next?: string } }>(url, signal);
     return {
-      data: json?.data ?? [],
-      meta: { count: json?.meta?.count ?? 0 },
+      ok: res.ok,
+      data: res.data?.data ?? [],
+      included: [],
+      meta: { count: res.data?.meta?.count ?? 0 },
+      links: res.data?.links,
+      error: res.error,
+      status: res.status,
+      notFound: res.notFound,
     };
   }
 
-  public async fetchCastingsForAnime(animeId: number | string, signal?: AbortSignal): Promise<{ castings: any[]; included: any[] }> {
-    const url = `${KITSU_BASE}/castings?filter[media]=anime&filter[media_id]=${animeId}&include=character,person&page[limit]=20`;
-    const json = await this.fetchJson<{ data?: any[]; included?: any[] }>(url, signal);
+  public async fetchCategoriesPage(
+    offset = 0,
+    limit = KITSU_MAX_PAGE_LIMIT,
+    signal?: AbortSignal,
+  ): Promise<KitsuPageResult> {
+    const safeLimit = clampPageLimit(limit);
+    const safeOffset = Math.max(0, Math.floor(offset));
+    const url = `${KITSU_BASE}/categories?page[limit]=${safeLimit}&page[offset]=${safeOffset}`;
+    const res = await this.fetchJsonResult<{ data?: any[]; meta?: { count: number }; links?: { next?: string } }>(url, signal);
     return {
-      castings: json?.data ?? [],
-      included: json?.included ?? [],
+      ok: res.ok,
+      data: res.data?.data ?? [],
+      included: [],
+      meta: { count: res.data?.meta?.count ?? 0 },
+      links: res.data?.links,
+      error: res.error,
+      status: res.status,
+      notFound: res.notFound,
+    };
+  }
+
+  public async fetchProducersPage(
+    offset = 0,
+    limit = KITSU_MAX_PAGE_LIMIT,
+    signal?: AbortSignal,
+  ): Promise<KitsuPageResult> {
+    const safeLimit = clampPageLimit(limit);
+    const safeOffset = Math.max(0, Math.floor(offset));
+    const url = `${KITSU_BASE}/producers?page[limit]=${safeLimit}&page[offset]=${safeOffset}`;
+    const res = await this.fetchJsonResult<{ data?: any[]; meta?: { count: number }; links?: { next?: string } }>(url, signal);
+    return {
+      ok: res.ok,
+      data: res.data?.data ?? [],
+      included: [],
+      meta: { count: res.data?.meta?.count ?? 0 },
+      links: res.data?.links,
+      error: res.error,
+      status: res.status,
+      notFound: res.notFound,
+    };
+  }
+
+  public async fetchCastingsForAnime(
+    animeId: number | string,
+    offset = 0,
+    limit = KITSU_MAX_PAGE_LIMIT,
+    signal?: AbortSignal,
+  ): Promise<{ ok: boolean; castings: any[]; included: any[]; meta: { count: number }; links?: { next?: string }; error?: string }> {
+    const safeLimit = clampPageLimit(limit);
+    const safeOffset = Math.max(0, Math.floor(offset));
+    // Note: Kitsu API requires filter[media_type]=Anime (filter[media]=anime returns HTTP 400)
+    const url = `${KITSU_BASE}/castings?filter[media_type]=Anime&filter[media_id]=${encodeURIComponent(String(animeId))}&include=character,person&page[limit]=${safeLimit}&page[offset]=${safeOffset}`;
+    const res = await this.fetchJsonResult<{ data?: any[]; included?: any[]; meta?: { count: number }; links?: { next?: string } }>(url, signal);
+    return {
+      ok: res.ok,
+      castings: res.data?.data ?? [],
+      included: res.data?.included ?? [],
+      meta: { count: res.data?.meta?.count ?? 0 },
+      links: res.data?.links,
+      error: res.error,
     };
   }
 }
@@ -176,8 +517,10 @@ export function normalizeKitsuAnime(raw: any, includedMap?: Map<string, any>): A
   const relationships = raw.relationships || {};
   if (relationships.categories?.data && includedMap) {
     for (const catRef of relationships.categories.data) {
-      const catObj = includedMap.get(`categories-${catRef.id}`);
-      if (catObj?.attributes?.title) {
+      const catObj =
+        includedMap.get(`${catRef.type || 'categories'}-${catRef.id}`) ||
+        includedMap.get(`categories-${catRef.id}`);
+      if (catObj?.attributes?.title && !genres.includes(catObj.attributes.title)) {
         genres.push(catObj.attributes.title);
       }
     }
@@ -185,10 +528,16 @@ export function normalizeKitsuAnime(raw: any, includedMap?: Map<string, any>): A
 
   if (relationships.productions?.data && includedMap) {
     for (const prodRef of relationships.productions.data) {
-      const prodObj = includedMap.get(`productions-${prodRef.id}`);
+      const prodObj =
+        includedMap.get(`${prodRef.type || 'mediaProductions'}-${prodRef.id}`) ||
+        includedMap.get(`mediaProductions-${prodRef.id}`) ||
+        includedMap.get(`productions-${prodRef.id}`);
       const compId = prodObj?.relationships?.company?.data?.id;
       if (compId) {
-        studioIds.push(parseInt(compId, 10));
+        const parsedCompId = parseInt(compId, 10);
+        if (Number.isFinite(parsedCompId) && !studioIds.includes(parsedCompId)) {
+          studioIds.push(parsedCompId);
+        }
       }
     }
   }
