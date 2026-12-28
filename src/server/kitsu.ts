@@ -29,7 +29,7 @@ export interface KitsuRateLimitSnapshot {
 
 export class KitsuClient {
   private lastRequestAt = 0;
-  private minIntervalMs = 100;
+  private minIntervalMs = 250;
   public totalRequests = 0;
   public totalRetries = 0;
   public lastRateLimit: KitsuRateLimitSnapshot = {
@@ -63,14 +63,14 @@ export class KitsuClient {
 
         if (res.status === 429) {
           this.totalRetries++;
-          await sleep(1500 * (attempt + 1));
+          await sleep(2000 * (attempt + 1));
           continue;
         }
         if (res.status === 404) return null;
         if (!res.ok) {
           if (attempt === 2) return null;
           this.totalRetries++;
-          await sleep(800 * (attempt + 1));
+          await sleep(1000 * (attempt + 1));
           continue;
         }
         return (await res.json()) as T;
@@ -78,7 +78,7 @@ export class KitsuClient {
         if (signal?.aborted) throw err;
         if (attempt === 2) return null;
         this.totalRetries++;
-        await sleep(800 * (attempt + 1));
+        await sleep(1000 * (attempt + 1));
       }
     }
     return null;
@@ -86,7 +86,7 @@ export class KitsuClient {
 
   public async fetchAnimePage(
     offset = 0,
-    limit = 50,
+    limit = 20, // Kitsu maximum page limit is 20
     sort = '-popularityRank',
     filterParams?: Record<string, string>,
     signal?: AbortSignal,
@@ -112,7 +112,7 @@ export class KitsuClient {
     };
   }
 
-  public async fetchCharactersPage(offset = 0, limit = 50, signal?: AbortSignal): Promise<{ data: any[]; meta: { count: number } }> {
+  public async fetchCharactersPage(offset = 0, limit = 20, signal?: AbortSignal): Promise<{ data: any[]; meta: { count: number } }> {
     const url = `${KITSU_BASE}/characters?page[limit]=${limit}&page[offset]=${offset}&sort=-favoritesCount`;
     const json = await this.fetchJson<{ data?: any[]; meta?: { count: number } }>(url, signal);
     return {
@@ -121,7 +121,7 @@ export class KitsuClient {
     };
   }
 
-  public async fetchPeoplePage(offset = 0, limit = 50, signal?: AbortSignal): Promise<{ data: any[]; meta: { count: number } }> {
+  public async fetchPeoplePage(offset = 0, limit = 20, signal?: AbortSignal): Promise<{ data: any[]; meta: { count: number } }> {
     const url = `${KITSU_BASE}/people?page[limit]=${limit}&page[offset]=${offset}`;
     const json = await this.fetchJson<{ data?: any[]; meta?: { count: number } }>(url, signal);
     return {
@@ -131,7 +131,7 @@ export class KitsuClient {
   }
 
   public async fetchCastingsForAnime(animeId: number | string, signal?: AbortSignal): Promise<{ castings: any[]; included: any[] }> {
-    const url = `${KITSU_BASE}/castings?filter[media]=anime&filter[media_id]=${animeId}&include=character,person&page[limit]=50`;
+    const url = `${KITSU_BASE}/castings?filter[media]=anime&filter[media_id]=${animeId}&include=character,person&page[limit]=20`;
     const json = await this.fetchJson<{ data?: any[]; included?: any[] }>(url, signal);
     return {
       castings: json?.data ?? [],

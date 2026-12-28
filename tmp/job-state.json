@@ -1,0 +1,46 @@
+{
+  "job": {
+    "id": "job-1798417135262",
+    "scope": "entities",
+    "status": "running",
+    "startedAt": "2026-12-28T00:18:55.262Z",
+    "updatedAt": "2026-12-28T00:18:55.262Z",
+    "finishedAt": null,
+    "currentPage": 1,
+    "totalPages": null,
+    "processedItems": 0,
+    "targetItems": null,
+    "requestsSent": 0,
+    "retries": 0,
+    "duplicatesMerged": 0,
+    "rateLimitRemaining": 99,
+    "rateLimitResetAt": 1798417195230,
+    "lastError": null,
+    "message": "Iniciando coleta (entities)...",
+    "isCompleteResult": false,
+    "pendingSummary": null,
+    "checkpoint": {
+      "scope": "entities",
+      "currentPage": 1,
+      "lastPage": null,
+      "perPage": 20,
+      "maxPages": 1,
+      "processedItems": 0,
+      "failedPages": [],
+      "cursorIds": [],
+      "cursorIndex": 0,
+      "charPage": 1,
+      "staffPage": 1,
+      "updatedAt": "2026-12-28T00:18:55.262Z"
+    },
+    "logs": [
+      {
+        "at": "2026-12-28T00:18:55.262Z",
+        "level": "info",
+        "message": "Iniciando coleta (entities)..."
+      }
+    ]
+  },
+  "duplicatesDetected": 147,
+  "lastUpdatedAt": "2026-12-28T00:18:55.262Z"
+}

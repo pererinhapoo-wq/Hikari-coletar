@@ -86,7 +86,7 @@ class CollectorManager {
       scope: opts.scope,
       currentPage: 1,
       lastPage: null,
-      perPage: 50,
+      perPage: 20,
       maxPages: opts.maxPages ?? null,
       processedItems: 0,
       failedPages: [],
@@ -114,7 +114,7 @@ class CollectorManager {
       rateLimitRemaining: this.kitsu.lastRateLimit.remaining,
       rateLimitResetAt: this.kitsu.lastRateLimit.resetAt,
       lastError: null,
-      message: `Iniciando coleta otimizada (${opts.scope})...`,
+      message: `Iniciando coleta (${opts.scope})...`,
       isCompleteResult: false,
       pendingSummary: null,
       checkpoint,
@@ -168,7 +168,7 @@ class CollectorManager {
 
   private async runCatalogCollection(job: CollectorJobState, signal: AbortSignal): Promise<void> {
     let page = job.checkpoint.currentPage;
-    const limit = 50;
+    const limit = 20; // Kitsu max limit 20
     let hasMore = true;
 
     while (hasMore && !this.pauseRequested && !this.cancelRequested) {
@@ -214,7 +214,7 @@ class CollectorManager {
       job.currentPage = page;
       job.checkpoint.currentPage = page + 1;
       job.checkpoint.processedItems = job.processedItems;
-      this.addLog('info', `Página Kitsu ${page} coletada em lote (${items.length} animes). Total único: ${localStore.animes.size}`);
+      this.addLog('info', `Página Kitsu ${page} coletada (${items.length} animes). Total único: ${localStore.animes.size}`);
 
       await localStore.persistDatasets(['animes']);
       await localStore.persistCheckpointsAndJob(job);
@@ -274,7 +274,7 @@ class CollectorManager {
     let charOffset = 0;
     let hasMoreChars = true;
     while (hasMoreChars && !this.pauseRequested && !this.cancelRequested) {
-      const res = await this.kitsu.fetchCharactersPage(charOffset, 50, signal);
+      const res = await this.kitsu.fetchCharactersPage(charOffset, 20, signal);
       const items = res.data;
       receivedChars += items.length;
       if (items.length === 0) {
@@ -293,7 +293,7 @@ class CollectorManager {
         job.processedItems++;
       }
       charOffset += items.length;
-      if (items.length < 50 || charOffset >= res.meta.count) {
+      if (items.length < 20 || charOffset >= res.meta.count) {
         hasMoreChars = false;
       }
     }
@@ -301,7 +301,7 @@ class CollectorManager {
     let peopleOffset = 0;
     let hasMorePeople = true;
     while (hasMorePeople && !this.pauseRequested && !this.cancelRequested) {
-      const res = await this.kitsu.fetchPeoplePage(peopleOffset, 50, signal);
+      const res = await this.kitsu.fetchPeoplePage(peopleOffset, 20, signal);
       const items = res.data;
       receivedPeople += items.length;
       if (items.length === 0) {
@@ -320,41 +320,13 @@ class CollectorManager {
         job.processedItems++;
       }
       peopleOffset += items.length;
-      if (items.length < 50 || peopleOffset >= res.meta.count) {
+      if (items.length < 20 || peopleOffset >= res.meta.count) {
         hasMorePeople = false;
       }
     }
 
-    // Also collect character and person castings for top animes
-    const animeIds = Array.from(localStore.animes.keys()).slice(0, 50); // Top 50 animes for castings
-    for (const animeId of animeIds) {
-      if (this.pauseRequested || this.cancelRequested) break;
-      const castingRes = await this.kitsu.fetchCastingsForAnime(animeId, signal);
-      for (const inc of castingRes.included) {
-        if (inc.type === 'characters') {
-          receivedChars++;
-          const c = normalizeKitsuCharacter(inc);
-          if (localStore.personagens.has(c.id)) {
-            dupChars++;
-          } else {
-            newChars++;
-            localStore.personagens.set(c.id, c);
-          }
-        } else if (inc.type === 'people') {
-          receivedPeople++;
-          const p = normalizeKitsuPerson(inc);
-          if (localStore.pessoas.has(p.id)) {
-            dupPeople++;
-          } else {
-            newPeople++;
-            localStore.pessoas.set(p.id, p);
-          }
-        }
-      }
-    }
-
-    if (receivedChars === 0 && receivedPeople === 0 && localStore.animes.size > 0) {
-      throw new Error('A coleta de entidades Kitsu retornou zero registros inesperadamente da API.');
+    if (receivedChars === 0 && receivedPeople === 0) {
+      throw new Error('A coleta de entidades Kitsu retornou zero registros da API.');
     }
 
     this.addLog(
