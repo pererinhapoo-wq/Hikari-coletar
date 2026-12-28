@@ -263,21 +263,105 @@ class CollectorManager {
   }
 
   private async runEntitiesCollection(job: CollectorJobState, signal: AbortSignal): Promise<void> {
-    const rawChars = await this.kitsu.fetchCharacters(0, 100, signal);
-    for (const raw of rawChars) {
-      const c = normalizeKitsuCharacter(raw);
-      localStore.personagens.set(c.id, c);
-      job.processedItems++;
+    let receivedChars = 0;
+    let newChars = 0;
+    let dupChars = 0;
+
+    let receivedPeople = 0;
+    let newPeople = 0;
+    let dupPeople = 0;
+
+    let charOffset = 0;
+    let hasMoreChars = true;
+    while (hasMoreChars && !this.pauseRequested && !this.cancelRequested) {
+      const res = await this.kitsu.fetchCharactersPage(charOffset, 50, signal);
+      const items = res.data;
+      receivedChars += items.length;
+      if (items.length === 0) {
+        hasMoreChars = false;
+        break;
+      }
+      for (const raw of items) {
+        const c = normalizeKitsuCharacter(raw);
+        if (localStore.personagens.has(c.id)) {
+          dupChars++;
+          localStore.personagens.set(c.id, { ...localStore.personagens.get(c.id)!, ...c });
+        } else {
+          newChars++;
+          localStore.personagens.set(c.id, c);
+        }
+        job.processedItems++;
+      }
+      charOffset += items.length;
+      if (items.length < 50 || charOffset >= res.meta.count) {
+        hasMoreChars = false;
+      }
     }
 
-    const rawPeople = await this.kitsu.fetchPeople(0, 100, signal);
-    for (const raw of rawPeople) {
-      const p = normalizeKitsuPerson(raw);
-      localStore.pessoas.set(p.id, p);
-      job.processedItems++;
+    let peopleOffset = 0;
+    let hasMorePeople = true;
+    while (hasMorePeople && !this.pauseRequested && !this.cancelRequested) {
+      const res = await this.kitsu.fetchPeoplePage(peopleOffset, 50, signal);
+      const items = res.data;
+      receivedPeople += items.length;
+      if (items.length === 0) {
+        hasMorePeople = false;
+        break;
+      }
+      for (const raw of items) {
+        const p = normalizeKitsuPerson(raw);
+        if (localStore.pessoas.has(p.id)) {
+          dupPeople++;
+          localStore.pessoas.set(p.id, { ...localStore.pessoas.get(p.id)!, ...p });
+        } else {
+          newPeople++;
+          localStore.pessoas.set(p.id, p);
+        }
+        job.processedItems++;
+      }
+      peopleOffset += items.length;
+      if (items.length < 50 || peopleOffset >= res.meta.count) {
+        hasMorePeople = false;
+      }
     }
 
-    this.addLog('info', `Entidades Kitsu coletadas em lote: ${rawChars.length} personagens, ${rawPeople.length} pessoas.`);
+    // Also collect character and person castings for top animes
+    const animeIds = Array.from(localStore.animes.keys()).slice(0, 50); // Top 50 animes for castings
+    for (const animeId of animeIds) {
+      if (this.pauseRequested || this.cancelRequested) break;
+      const castingRes = await this.kitsu.fetchCastingsForAnime(animeId, signal);
+      for (const inc of castingRes.included) {
+        if (inc.type === 'characters') {
+          receivedChars++;
+          const c = normalizeKitsuCharacter(inc);
+          if (localStore.personagens.has(c.id)) {
+            dupChars++;
+          } else {
+            newChars++;
+            localStore.personagens.set(c.id, c);
+          }
+        } else if (inc.type === 'people') {
+          receivedPeople++;
+          const p = normalizeKitsuPerson(inc);
+          if (localStore.pessoas.has(p.id)) {
+            dupPeople++;
+          } else {
+            newPeople++;
+            localStore.pessoas.set(p.id, p);
+          }
+        }
+      }
+    }
+
+    if (receivedChars === 0 && receivedPeople === 0 && localStore.animes.size > 0) {
+      throw new Error('A coleta de entidades Kitsu retornou zero registros inesperadamente da API.');
+    }
+
+    this.addLog(
+      'info',
+      `Entidades Kitsu coletadas — Personagens [Recebidos: ${receivedChars}, Novos: ${newChars}, Duplicados: ${dupChars}], Pessoas [Recebidos: ${receivedPeople}, Novos: ${newPeople}, Duplicados: ${dupPeople}].`,
+    );
+
     await localStore.persistDatasets(['personagens', 'pessoas']);
   }
 }

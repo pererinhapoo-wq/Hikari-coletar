@@ -12,6 +12,7 @@ import type {
   PersonRecord,
   StudioRecord,
   TagRecord,
+  VoiceActorRecord,
 } from '../lib/types';
 
 const KITSU_BASE = 'https://kitsu.io/api/edge';
@@ -111,22 +112,31 @@ export class KitsuClient {
     };
   }
 
-  public async fetchCategories(offset = 0, limit = 100, signal?: AbortSignal): Promise<any[]> {
-    const url = `${KITSU_BASE}/categories?page[limit]=${limit}&page[offset]=${offset}`;
-    const json = await this.fetchJson<{ data?: any[] }>(url, signal);
-    return json?.data ?? [];
-  }
-
-  public async fetchCharacters(offset = 0, limit = 50, signal?: AbortSignal): Promise<any[]> {
+  public async fetchCharactersPage(offset = 0, limit = 50, signal?: AbortSignal): Promise<{ data: any[]; meta: { count: number } }> {
     const url = `${KITSU_BASE}/characters?page[limit]=${limit}&page[offset]=${offset}&sort=-favoritesCount`;
-    const json = await this.fetchJson<{ data?: any[] }>(url, signal);
-    return json?.data ?? [];
+    const json = await this.fetchJson<{ data?: any[]; meta?: { count: number } }>(url, signal);
+    return {
+      data: json?.data ?? [],
+      meta: { count: json?.meta?.count ?? 0 },
+    };
   }
 
-  public async fetchPeople(offset = 0, limit = 50, signal?: AbortSignal): Promise<any[]> {
+  public async fetchPeoplePage(offset = 0, limit = 50, signal?: AbortSignal): Promise<{ data: any[]; meta: { count: number } }> {
     const url = `${KITSU_BASE}/people?page[limit]=${limit}&page[offset]=${offset}`;
-    const json = await this.fetchJson<{ data?: any[] }>(url, signal);
-    return json?.data ?? [];
+    const json = await this.fetchJson<{ data?: any[]; meta?: { count: number } }>(url, signal);
+    return {
+      data: json?.data ?? [],
+      meta: { count: json?.meta?.count ?? 0 },
+    };
+  }
+
+  public async fetchCastingsForAnime(animeId: number | string, signal?: AbortSignal): Promise<{ castings: any[]; included: any[] }> {
+    const url = `${KITSU_BASE}/castings?filter[media]=anime&filter[media_id]=${animeId}&include=character,person&page[limit]=50`;
+    const json = await this.fetchJson<{ data?: any[]; included?: any[] }>(url, signal);
+    return {
+      castings: json?.data ?? [],
+      included: json?.included ?? [],
+    };
   }
 }
 
