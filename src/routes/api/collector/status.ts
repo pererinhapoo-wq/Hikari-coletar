@@ -5,9 +5,11 @@ import { localStore } from '../../../server/storage';
 export const Route = createFileRoute('/api/collector/status')({
   server: {
     handlers: {
-      GET: async () => {
+      GET: async ({ request }) => {
         await localStore.ensureLoaded();
-        const status = await collectorManager.getStatus();
+        const url = new URL(request.url);
+        const taskId = url.searchParams.get('taskId') || undefined;
+        const status = await collectorManager.getStatus(taskId);
         return Response.json({
           ...status,
           totals: localStore.getTotals(),

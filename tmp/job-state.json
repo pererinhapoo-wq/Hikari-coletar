@@ -1,46 +1,72 @@
 {
   "job": {
-    "id": "job-1798417135262",
-    "scope": "entities",
-    "status": "running",
-    "startedAt": "2026-12-28T00:18:55.262Z",
-    "updatedAt": "2026-12-28T00:18:55.262Z",
+    "id": "task-1798419047691-1c631c",
+    "scope": "catalog",
+    "status": "paused",
+    "controlSignal": "pause",
+    "executionMode": "local-worker",
+    "createdAt": "2026-12-28T00:50:47.691Z",
+    "startedAt": "2026-12-28T00:50:47.691Z",
+    "updatedAt": "2026-12-28T00:50:47.693Z",
     "finishedAt": null,
+    "heartbeatAt": "2026-12-28T00:50:47.691Z",
+    "leaseExpiresAt": null,
+    "workerId": null,
+    "attempts": 0,
+    "maxAttempts": 5,
     "currentPage": 1,
     "totalPages": null,
+    "completedPages": [],
+    "pendingPages": [],
     "processedItems": 0,
     "targetItems": null,
     "requestsSent": 0,
     "retries": 0,
     "duplicatesMerged": 0,
     "rateLimitRemaining": 99,
-    "rateLimitResetAt": 1798417195230,
+    "rateLimitResetAt": 1798419105256,
     "lastError": null,
-    "message": "Iniciando coleta (entities)...",
+    "errors": [],
+    "message": "Tarefa pausada com checkpoint salvo.",
     "isCompleteResult": false,
     "pendingSummary": null,
     "checkpoint": {
-      "scope": "entities",
+      "scope": "catalog",
+      "schemaVersion": 2,
+      "identityProvider": "kitsu",
       "currentPage": 1,
       "lastPage": null,
       "perPage": 20,
-      "maxPages": 1,
+      "maxPages": 5,
       "processedItems": 0,
       "failedPages": [],
       "cursorIds": [],
       "cursorIndex": 0,
       "charPage": 1,
       "staffPage": 1,
-      "updatedAt": "2026-12-28T00:18:55.262Z"
+      "tagPage": 1,
+      "studioPage": 1,
+      "castingsCursorIndex": 0,
+      "failedCastingsMediaIds": [],
+      "failedStaffMediaIds": [],
+      "vaLanguage": null,
+      "includeAdult": true,
+      "updatedAt": "2026-12-28T00:50:47.691Z"
     },
     "logs": [
       {
-        "at": "2026-12-28T00:18:55.262Z",
+        "at": "2026-12-28T00:50:47.691Z",
         "level": "info",
-        "message": "Iniciando coleta (entities)..."
+        "message": "Tarefa task-1798419047691-1c631c criada e aguardando worker (catalog)."
       }
-    ]
+    ],
+    "options": {
+      "maxPages": 5,
+      "perPage": 20,
+      "vaLanguage": null,
+      "includeAdult": true
+    }
   },
   "duplicatesDetected": 147,
-  "lastUpdatedAt": "2026-12-28T00:18:55.262Z"
+  "lastUpdatedAt": "2026-12-28T00:50:47.693Z"
 }

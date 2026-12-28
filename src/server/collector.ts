@@ -3,15 +3,19 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import crypto from 'node:crypto';
 import { formatSeasonPt, getDisplayTitle } from '../lib/format';
 import {
   IDENTITY_PROVIDER,
   SCHEMA_VERSION,
   type CalendarScheduleRecord,
   type CheckpointState,
+  type CollectorExecutionMode,
   type CollectorJobScope,
   type CollectorJobState,
+  type CollectorLockRecord,
   type CollectorLogEntry,
+  type CollectorTaskError,
   type EpisodeBundleRecord,
   type MediaSeason,
   type SeasonGroupRecord,
@@ -28,6 +32,13 @@ import {
 } from './kitsu';
 import { TaizenClient } from './taizen';
 import { isCheckpointCompatible, localStore } from './storage';
+import {
+  DEFAULT_LOCK_LEASE_MS,
+  getExecutionMode,
+  getStorageBackend,
+  taskStore,
+  type StorageBackendKind,
+} from './task-store';
 
 export interface StartJobOptions {
   scope: CollectorJobScope;
@@ -41,6 +52,27 @@ export interface StartJobOptions {
   includeAdult?: boolean;
   season?: MediaSeason;
   seasonYear?: number;
+}
+
+export interface SliceExecutionOptions {
+  maxSliceMs?: number;
+  executionMode?: CollectorExecutionMode;
+  chainNextSliceOnNetlify?: boolean;
+  /** Optional hook to simulate interruption during automated tests */
+  stopAfterBatches?: number;
+  /** Override Kitsu client for controlled tests */
+  kitsuOverride?: KitsuClient;
+}
+
+export interface SliceExecutionResult {
+  ok: boolean;
+  taskId: string;
+  status?: CollectorJobState['status'];
+  skipped?: boolean;
+  reason?: string;
+  chained?: boolean;
+  batchesExecuted?: number;
+  error?: string;
 }
 
 export interface CastingsIngestStats {
@@ -69,6 +101,9 @@ export interface StaffIngestStats {
   error?: string;
 }
 
+const DEFAULT_MAX_ATTEMPTS = 5;
+const DEFAULT_SLICE_BUDGET_MS = 12 * 60 * 1000; // 12 min (3 min buffer before Netlify's 15-min Background Function cap)
+
 function slugifyKey(input: string | null | undefined): string {
   const clean = (input || 'default')
     .toLowerCase()
@@ -89,6 +124,39 @@ function hasNextKitsuPage(
   if (linksNext) return true;
   if (metaCount > 0) return offset + pageLength < metaCount;
   return pageLength === limit;
+}
+
+function recordTaskError(task: CollectorJobState, message: string, page?: number): void {
+  const entry: CollectorTaskError = {
+    at: new Date().toISOString(),
+    message,
+    page,
+    attempt: task.attempts ?? 1,
+  };
+  task.errors = [entry, ...(task.errors || [])].slice(0, 50);
+  task.lastError = message;
+}
+
+function appendTaskLog(task: CollectorJobState, level: CollectorLogEntry['level'], message: string): void {
+  task.logs.unshift({
+    at: new Date().toISOString(),
+    level,
+    message,
+  });
+  if (task.logs.length > 60) task.logs.length = 60;
+  task.updatedAt = new Date().toISOString();
+}
+
+function addUniqueNumber(list: number[] | undefined, value: number): number[] {
+  const base = list || [];
+  if (!base.includes(value)) base.push(value);
+  return base;
+}
+
+function getNetlifySiteUrl(): string | null {
+  const raw = process.env.URL || process.env.DEPLOY_PRIME_URL || process.env.DEPLOY_URL;
+  if (!raw) return null;
+  return raw.replace(/\/+$/, '');
 }
 
 export function normalizeSeasonId(year: number, season: MediaSeason): string {
@@ -163,9 +231,9 @@ export function buildEpisodeBundleFromAnime(anime: {
 }
 
 /**
- * Ingests all castings pages for a single Kitsu anime ID into localStore.
- * Strictly separates voiceActor=true (creates VoiceActorRecord + character_voice_actor)
- * from non-voice castings (creates media_staff only).
+ * Ingests castings pages for a single Kitsu anime ID into localStore.
+ * Strictly separates voiceActor=true (VoiceActorRecord + character_voice_actor)
+ * from non-voice castings (media_staff only).
  */
 export async function ingestCastingsForAnime(
   kitsu: KitsuClient,
@@ -205,17 +273,12 @@ export async function ingestCastingsForAnime(
       stats.ok = false;
       stats.failedPages++;
       stats.error = res.error || `Falha ao buscar castings de anime #${animeId} (offset=${offset})`;
-      // Never confuse an error response with end-of-pagination
       break;
     }
 
     pageNum++;
     stats.pagesFetched++;
 
-    const includedChars = new Map<number, any>();
-    const includedPeople = new Map<number, any>();
-
-    // First pass: upsert included characters & people so FKs always exist
     for (const inc of res.included || []) {
       const incId = parseInt(String(inc.id ?? ''), 10);
       if (!Number.isFinite(incId) || incId <= 0) continue;
@@ -228,7 +291,6 @@ export async function ingestCastingsForAnime(
         if (storedChar && !storedChar.mediaIds.includes(animeId)) {
           storedChar.mediaIds.push(animeId);
         }
-        includedChars.set(charRecord.id, storedChar || charRecord);
         stats.charactersUpserted++;
       } else if (inc.type === 'people') {
         const personRecord = normalizeKitsuPerson(inc);
@@ -238,12 +300,10 @@ export async function ingestCastingsForAnime(
         if (storedPerson && !storedPerson.mediaIds.includes(animeId)) {
           storedPerson.mediaIds.push(animeId);
         }
-        includedPeople.set(personRecord.id, storedPerson || personRecord);
         stats.peopleUpserted++;
       }
     }
 
-    // Second pass: construct relations from castings
     for (const casting of res.castings) {
       stats.castingsReceived++;
       const attrs = casting.attributes || {};
@@ -377,7 +437,7 @@ export async function ingestCastingsForAnime(
 }
 
 /**
- * Ingests all technical staff pages (/anime/{id}/staff) for a single Kitsu anime ID.
+ * Ingests technical staff pages (/anime/{id}/staff) for a single Kitsu anime ID.
  * Never marks people as voice actors here.
  */
 export async function ingestStaffForAnime(
@@ -525,7 +585,6 @@ export function ingestAnimePageRecords(
       dupAnimes++;
     }
 
-    // Track highest Kitsu ID seen
     if (
       !localStore.fullCatalogManifest.highestSeenKitsuId ||
       anime.id > localStore.fullCatalogManifest.highestSeenKitsuId
@@ -533,7 +592,6 @@ export function ingestAnimePageRecords(
       localStore.fullCatalogManifest.highestSeenKitsuId = anime.id;
     }
 
-    // Anime -> Tag links (Kitsu Category IDs)
     const relCats = raw.relationships?.categories?.data || [];
     for (const catRef of relCats) {
       const tagKey = String(catRef.id);
@@ -548,7 +606,6 @@ export function ingestAnimePageRecords(
       }
     }
 
-    // Anime -> Studio links (Kitsu Producer IDs)
     for (const studioId of anime.studioIds) {
       const existingStudio = localStore.estudios.get(studioId);
       if (!existingStudio) continue;
@@ -573,13 +630,9 @@ export function ingestAnimePageRecords(
       }
     }
 
-    // Season grouping + anime-temporadas
     linkAnimeToSeason(anime);
-
-    // Episode bundle metadata derived from Kitsu anime
     localStore.upsertEpisodeBundle(buildEpisodeBundleFromAnime(anime));
 
-    // Direct Kitsu banner cache keyed by Kitsu Anime ID
     if (raw.attributes?.coverImage) {
       localStore.kitsuBanners.set(anime.id, {
         kitsuAnimeId: anime.id,
@@ -604,13 +657,18 @@ export function ingestAnimePageRecords(
 class CollectorManager {
   private kitsu = new KitsuClient({ maxConcurrency: KITSU_DEFAULT_CONCURRENCY });
   private taizen = new TaizenClient();
-  private abortController: AbortController | null = null;
-  private activeJob: CollectorJobState | null = null;
-  private pauseRequested = false;
-  private cancelRequested = false;
+  // Local abort controllers map keyed by taskId (only used as fast-path inside same Node process;
+  // authoritative pause/cancel signals always live in persistent taskStore!)
+  private localAbortControllers = new Map<string, AbortController>();
 
-  public async getStatus(): Promise<{
+  public async getStatus(taskId?: string): Promise<{
     job: CollectorJobState | null;
+    activeTask: CollectorJobState | null;
+    tasks: CollectorJobState[];
+    lock: CollectorLockRecord | null;
+    lockExpired: boolean;
+    executionMode: CollectorExecutionMode;
+    storageBackend: StorageBackendKind;
     checkpoints: Partial<Record<CollectorJobScope, CheckpointState>>;
     rateLimit: { limit: number; remaining: number; resetAt: number };
     isRunning: boolean;
@@ -620,16 +678,35 @@ class CollectorManager {
     checkpointCompatibility: Record<string, boolean>;
   }> {
     await localStore.ensureLoaded();
-    const job = this.activeJob ?? localStore.lastJobState;
+    const [requestedTask, activeTask, tasks, lockInfo] = await Promise.all([
+      taskId ? taskStore.getTask(taskId) : Promise.resolve(null),
+      taskStore.getActiveTask(),
+      taskStore.listTasks(10),
+      taskStore.getLock(),
+    ]);
+
+    const job = requestedTask ?? activeTask ?? tasks[0] ?? localStore.lastJobState;
+    const isRunning = Boolean(
+      (activeTask && (activeTask.status === 'running' || activeTask.status === 'queued')) ||
+        (lockInfo.lock && !lockInfo.isExpired),
+    );
+
     const checkpointCompatibility: Record<string, boolean> = {};
     for (const [scope, cp] of Object.entries(localStore.checkpoints)) {
       checkpointCompatibility[scope] = isCheckpointCompatible(cp);
     }
+
     return {
       job,
+      activeTask,
+      tasks,
+      lock: lockInfo.lock,
+      lockExpired: lockInfo.isExpired,
+      executionMode: getExecutionMode(),
+      storageBackend: getStorageBackend(),
       checkpoints: localStore.checkpoints,
       rateLimit: { ...this.kitsu.lastRateLimit },
-      isRunning: Boolean(this.activeJob && this.activeJob.status === 'running'),
+      isRunning,
       fullCatalogManifest: localStore.fullCatalogManifest,
       legacyDataDetected: localStore.legacyDataDetected,
       legacySummary: localStore.legacySummary,
@@ -637,30 +714,47 @@ class CollectorManager {
     };
   }
 
-  public pause(): boolean {
-    if (!this.activeJob || this.activeJob.status !== 'running') return false;
-    this.pauseRequested = true;
-    this.addLog('warn', 'Pausa solicitada — salvando progresso.');
-    return true;
+  public async pause(taskId?: string): Promise<{ ok: boolean; task: CollectorJobState | null; message: string }> {
+    const target = taskId ? await taskStore.getTask(taskId) : await taskStore.getActiveTask();
+    if (!target || (target.status !== 'running' && target.status !== 'queued')) {
+      return { ok: false, task: null, message: 'Nenhuma tarefa ativa para pausar.' };
+    }
+    const updated = await taskStore.setControlSignal(target.id, 'pause');
+    if (updated && updated.status === 'queued') {
+      updated.status = 'paused';
+      updated.message = 'Tarefa pausada com checkpoint salvo.';
+      await taskStore.saveTask(updated);
+      await taskStore.releaseLock(updated.id);
+      await localStore.persistCheckpointsAndJob(updated);
+    }
+    return {
+      ok: true,
+      task: updated,
+      message: 'Pausa registrada no servidor. O worker encerrará após salvar o lote atual.',
+    };
   }
 
-  public cancel(): boolean {
-    if (!this.activeJob || this.activeJob.status !== 'running') return false;
-    this.cancelRequested = true;
-    this.abortController?.abort();
-    this.addLog('warn', 'Cancelamento solicitado.');
-    return true;
-  }
-
-  private addLog(level: CollectorLogEntry['level'], message: string): void {
-    if (!this.activeJob) return;
-    this.activeJob.logs.unshift({
-      at: new Date().toISOString(),
-      level,
-      message,
-    });
-    if (this.activeJob.logs.length > 60) this.activeJob.logs.length = 60;
-    this.activeJob.updatedAt = new Date().toISOString();
+  public async cancel(taskId?: string): Promise<{ ok: boolean; task: CollectorJobState | null; message: string }> {
+    const target = taskId ? await taskStore.getTask(taskId) : await taskStore.getActiveTask();
+    if (!target || (target.status !== 'running' && target.status !== 'queued' && target.status !== 'paused')) {
+      return { ok: false, task: null, message: 'Nenhuma tarefa ativa para cancelar.' };
+    }
+    const updated = await taskStore.setControlSignal(target.id, 'cancel');
+    this.localAbortControllers.get(target.id)?.abort();
+    if (updated && (updated.status === 'queued' || updated.status === 'paused')) {
+      updated.status = 'cancelled';
+      updated.finishedAt = new Date().toISOString();
+      updated.isCompleteResult = false;
+      updated.message = 'Tarefa cancelada pelo usuário. Dados já coletados foram preservados.';
+      await taskStore.saveTask(updated);
+      await taskStore.releaseLock(updated.id);
+      await localStore.persistCheckpointsAndJob(updated);
+    }
+    return {
+      ok: true,
+      task: updated,
+      message: 'Cancelamento registrado no servidor. Dados já coletados serão preservados.',
+    };
   }
 
   private createFreshCheckpoint(opts: StartJobOptions, nowIso: string): CheckpointState {
@@ -691,10 +785,89 @@ class CollectorManager {
     };
   }
 
-  public async startJob(opts: StartJobOptions): Promise<CollectorJobState> {
+  private async dispatchWorker(
+    taskId: string,
+    mode: CollectorExecutionMode,
+  ): Promise<{ dispatched: boolean; method: CollectorExecutionMode; detail: string }> {
+    if (mode === 'netlify-background') {
+      const siteUrl = getNetlifySiteUrl();
+      if (siteUrl) {
+        try {
+          const ctrl = new AbortController();
+          const timer = setTimeout(() => ctrl.abort(), 5000);
+          const res = await fetch(`${siteUrl}/.netlify/functions/collector-worker-background`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ taskId }),
+            signal: ctrl.signal,
+          });
+          clearTimeout(timer);
+          if (res.status === 202 || res.ok) {
+            return {
+              dispatched: true,
+              method: 'netlify-background',
+              detail: `Worker Netlify Background acionado (HTTP ${res.status}).`,
+            };
+          }
+          return {
+            dispatched: false,
+            method: 'netlify-background',
+            detail: `Trigger Netlify retornou HTTP ${res.status}; tarefa mantida em fila para recuperação.`,
+          };
+        } catch (err) {
+          return {
+            dispatched: false,
+            method: 'netlify-background',
+            detail: `Falha ao acionar Background Function (${err instanceof Error ? err.message : 'erro'}); tarefa mantida em fila para recuperação.`,
+          };
+        }
+      }
+    }
+
+    // Detached local server worker (runs outside the HTTP request/response lifecycle;
+    // closing the browser/tab or disconnecting does not affect it)
+    setImmediate(() => {
+      void this.executeTaskSlice(taskId, {
+        maxSliceMs: DEFAULT_SLICE_BUDGET_MS,
+        executionMode: 'local-worker',
+      });
+    });
+    return {
+      dispatched: true,
+      method: 'local-worker',
+      detail: 'Worker local desacoplado agendado no servidor.',
+    };
+  }
+
+  /**
+   * Creates a persistent task and returns immediately (HTTP 202).
+   * Prevents duplicate concurrent tasks via active task + distributed lock inspection.
+   */
+  public async startJob(
+    opts: StartJobOptions,
+    dispatchOpts?: { skipAutoDispatch?: boolean },
+  ): Promise<CollectorJobState> {
     await localStore.ensureLoaded();
-    if (this.activeJob && this.activeJob.status === 'running') {
-      throw new Error('Já existe uma coleta em andamento.');
+
+    const [{ lock, isExpired }, activeTask] = await Promise.all([
+      taskStore.getLock(),
+      taskStore.getActiveTask(),
+    ]);
+
+    if (lock && !isExpired) {
+      throw new Error(
+        `Já existe uma coleta em andamento no servidor (tarefa ${lock.taskId}). Pause ou cancele antes de iniciar outra.`,
+      );
+    }
+
+    if (activeTask && (activeTask.status === 'running' || activeTask.status === 'queued')) {
+      const leaseMs = activeTask.leaseExpiresAt ? Date.parse(activeTask.leaseExpiresAt) : 0;
+      const isFresh = Number.isFinite(leaseMs) && leaseMs > Date.now();
+      if (isFresh || activeTask.status === 'queued') {
+        throw new Error(
+          `Já existe uma tarefa ativa ou na fila (${activeTask.id}, status: ${activeTask.status}). Retome ou cancele-a primeiro.`,
+        );
+      }
     }
 
     const nowIso = new Date().toISOString();
@@ -718,7 +891,9 @@ class CollectorManager {
       checkpoint = this.createFreshCheckpoint(opts, nowIso);
     }
 
-    // Upgrade manifest metadata without deleting legacy records on disk
+    const executionMode = getExecutionMode();
+    const taskId = `task-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`;
+
     localStore.fullCatalogManifest.schemaVersion = SCHEMA_VERSION;
     localStore.fullCatalogManifest.identityProvider = IDENTITY_PROVIDER;
     localStore.fullCatalogManifest.version = SCHEMA_VERSION;
@@ -727,15 +902,25 @@ class CollectorManager {
     }
     localStore.fullCatalogManifest.lastRunAt = nowIso;
 
-    const job: CollectorJobState = {
-      id: `job-${Date.now()}`,
+    const task: CollectorJobState = {
+      id: taskId,
       scope: opts.scope,
-      status: 'running',
+      status: 'queued',
+      controlSignal: 'run',
+      executionMode,
+      createdAt: nowIso,
       startedAt: nowIso,
       updatedAt: nowIso,
       finishedAt: null,
+      heartbeatAt: nowIso,
+      leaseExpiresAt: null,
+      workerId: null,
+      attempts: 0,
+      maxAttempts: DEFAULT_MAX_ATTEMPTS,
       currentPage: checkpoint.currentPage,
       totalPages: checkpoint.lastPage,
+      completedPages: [],
+      pendingPages: [],
       processedItems: checkpoint.processedItems,
       targetItems: opts.maxItems ?? null,
       requestsSent: 0,
@@ -744,69 +929,298 @@ class CollectorManager {
       rateLimitRemaining: this.kitsu.lastRateLimit.remaining,
       rateLimitResetAt: this.kitsu.lastRateLimit.resetAt,
       lastError: null,
-      message: `Iniciando coleta Kitsu (${opts.scope})...`,
+      errors: [],
+      message: `Tarefa ${taskId} criada e aguardando worker (${opts.scope}).`,
       isCompleteResult: false,
       pendingSummary: null,
       checkpoint,
       logs: [],
+      options: {
+        maxPages: opts.maxPages,
+        perPage: KITSU_MAX_PAGE_LIMIT,
+        maxItems: opts.maxItems,
+        allEntities: opts.allEntities,
+        retryFailed: opts.retryFailed,
+        vaLanguage: opts.vaLanguage ?? null,
+        includeAdult: opts.includeAdult ?? true,
+        season: opts.season,
+        seasonYear: opts.seasonYear,
+      },
     };
 
-    this.activeJob = job;
-    this.pauseRequested = false;
-    this.cancelRequested = false;
-    this.abortController = new AbortController();
-
-    this.addLog('info', job.message);
+    appendTaskLog(task, 'info', task.message);
     if (ignoredLegacyCp) {
-      this.addLog(
+      appendTaskLog(
+        task,
         'warn',
         `Checkpoint legado incompatível para "${opts.scope}" ignorado. Iniciando novo checkpoint Kitsu v${SCHEMA_VERSION}.`,
       );
     }
-    await localStore.persistCheckpointsAndJob(job);
 
-    void this.executeJob(job, opts);
-    return job;
+    await taskStore.saveTask(task);
+    await localStore.persistCheckpointsAndJob(task);
+
+    if (!dispatchOpts?.skipAutoDispatch) {
+      const dispatch = await this.dispatchWorker(taskId, executionMode);
+      appendTaskLog(task, dispatch.dispatched ? 'info' : 'warn', dispatch.detail);
+      await taskStore.saveTask(task);
+    }
+
+    return task;
   }
 
-  private async executeJob(job: CollectorJobState, opts: StartJobOptions): Promise<void> {
-    const signal = this.abortController!.signal;
-    const statsStart = this.kitsu.getStats();
+  /**
+   * Resumes a paused, partial, errored, or queued task from its saved checkpoint.
+   */
+  public async resumeTask(
+    taskId?: string,
+    dispatchOpts?: { skipAutoDispatch?: boolean },
+  ): Promise<{ ok: boolean; task: CollectorJobState | null; message: string }> {
+    await localStore.ensureLoaded();
+    const { lock, isExpired } = await taskStore.getLock();
+    if (lock && !isExpired) {
+      return {
+        ok: false,
+        task: null,
+        message: `Já existe outra tarefa executando no servidor (${lock.taskId}).`,
+      };
+    }
+
+    const target = taskId ? await taskStore.getTask(taskId) : await taskStore.getLatestTask();
+    if (!target) {
+      return { ok: false, task: null, message: 'Nenhuma tarefa encontrada para retomar.' };
+    }
+    if (target.status === 'completed') {
+      return { ok: false, task: target, message: 'Esta tarefa já foi concluída integralmente.' };
+    }
+    if (!isCheckpointCompatible(target.checkpoint)) {
+      return {
+        ok: false,
+        task: target,
+        message: 'Checkpoint incompatível (legado). Inicie uma nova coleta Kitsu.',
+      };
+    }
+
+    target.status = 'queued';
+    target.controlSignal = 'run';
+    target.finishedAt = null;
+    target.message = `Retomada agendada a partir da página ${target.checkpoint.currentPage}.`;
+    appendTaskLog(target, 'info', target.message);
+    await taskStore.saveTask(target);
+    await localStore.persistCheckpointsAndJob(target);
+
+    if (!dispatchOpts?.skipAutoDispatch) {
+      const mode = getExecutionMode();
+      target.executionMode = mode;
+      const dispatch = await this.dispatchWorker(target.id, mode);
+      appendTaskLog(target, dispatch.dispatched ? 'info' : 'warn', dispatch.detail);
+      await taskStore.saveTask(target);
+    }
+
+    return { ok: true, task: target, message: `Tarefa ${target.id} re-enfileirada para retomada.` };
+  }
+
+  /**
+   * Finds queued or crashed (expired-lease) tasks and recovers them from their checkpoint.
+   * NEVER starts a brand-new collection if no existing task needs recovery.
+   */
+  public async recoverStaleTasks(opts?: {
+    dispatchWorker?: boolean;
+  }): Promise<{ recoveredCount: number; recoveredIds: string[]; skippedReason?: string }> {
+    await localStore.ensureLoaded();
+    const candidates = await taskStore.findRecoverableTasks();
+    if (candidates.length === 0) {
+      return { recoveredCount: 0, recoveredIds: [], skippedReason: 'Nenhuma tarefa pendente ou interrompida.' };
+    }
+
+    const recoveredIds: string[] = [];
+    // Recover only the most recent candidate to enforce single active collector
+    const task = candidates[0];
+    const attempts = task.attempts ?? 0;
+    const maxAttempts = task.maxAttempts ?? DEFAULT_MAX_ATTEMPTS;
+
+    if (attempts >= maxAttempts) {
+      task.status = 'error';
+      task.finishedAt = new Date().toISOString();
+      recordTaskError(task, `Limite de tentativas atingido (${maxAttempts}) durante recuperação automática.`);
+      appendTaskLog(task, 'error', task.lastError!);
+      await taskStore.saveTask(task);
+      await taskStore.releaseLock(task.id);
+      await localStore.persistCheckpointsAndJob(task);
+      return { recoveredCount: 0, recoveredIds: [], skippedReason: 'Limite máximo de tentativas atingido.' };
+    }
+
+    await taskStore.releaseLock(task.id);
+    task.status = 'queued';
+    task.controlSignal = 'run';
+    task.workerId = null;
+    task.leaseExpiresAt = null;
+    task.message = `Recuperada automaticamente pelo servidor (tentativa ${attempts + 1}/${maxAttempts}, retomando da pág. ${task.checkpoint.currentPage}).`;
+    appendTaskLog(task, 'warn', task.message);
+    await taskStore.saveTask(task);
+    await localStore.persistCheckpointsAndJob(task);
+    recoveredIds.push(task.id);
+
+    if (opts?.dispatchWorker !== false) {
+      const dispatch = await this.dispatchWorker(task.id, getExecutionMode());
+      appendTaskLog(task, dispatch.dispatched ? 'info' : 'warn', dispatch.detail);
+      await taskStore.saveTask(task);
+    }
+
+    return { recoveredCount: recoveredIds.length, recoveredIds };
+  }
+
+  /**
+   * Executes a bounded, lock-protected, checkpoint-persisted slice of a task.
+   * Called by Netlify Background Functions, local detached worker, or verification tests.
+   */
+  public async executeTaskSlice(
+    taskId: string,
+    sliceOpts?: SliceExecutionOptions,
+  ): Promise<SliceExecutionResult> {
+    await localStore.ensureLoaded();
+    const executionMode = sliceOpts?.executionMode ?? getExecutionMode();
+    const maxSliceMs = sliceOpts?.maxSliceMs ?? DEFAULT_SLICE_BUDGET_MS;
+    const workerId = `worker-${process.pid}-${crypto.randomBytes(3).toString('hex')}`;
+    const kitsuClient = sliceOpts?.kitsuOverride ?? this.kitsu;
+
+    const lockAttempt = await taskStore.acquireLock(taskId, workerId, executionMode, DEFAULT_LOCK_LEASE_MS);
+    if (!lockAttempt.acquired) {
+      return {
+        ok: false,
+        taskId,
+        skipped: true,
+        reason: `Lock ocupado por outra execução (${lockAttempt.holder?.taskId ?? 'desconhecida'}).`,
+      };
+    }
+
+    const abortController = new AbortController();
+    this.localAbortControllers.set(taskId, abortController);
+    const signal = abortController.signal;
+    const statsStart = kitsuClient.getStats();
+    const sliceDeadline = Date.now() + maxSliceMs;
+    let task: CollectorJobState | null = null;
+    let batchesExecuted = 0;
+    let slicePausedForBudget = false;
+    const controlState: { value: 'run' | 'pause' | 'cancel' } = { value: 'run' };
     let entityPendingReason: string | null = null;
 
+    const checkControlAndRenew = async (): Promise<'continue' | 'pause' | 'cancel' | 'slice_end'> => {
+      if (!task) return 'cancel';
+      const latest = await taskStore.getTask(taskId);
+      if (latest?.controlSignal === 'cancel') {
+        controlState.value = 'cancel';
+        abortController.abort();
+        return 'cancel';
+      }
+      if (latest?.controlSignal === 'pause') {
+        controlState.value = 'pause';
+        return 'pause';
+      }
+      if (sliceOpts?.stopAfterBatches && batchesExecuted >= sliceOpts.stopAfterBatches) {
+        slicePausedForBudget = true;
+        return 'slice_end';
+      }
+      if (Date.now() >= sliceDeadline) {
+        slicePausedForBudget = true;
+        return 'slice_end';
+      }
+      const now = new Date();
+      task.heartbeatAt = now.toISOString();
+      task.leaseExpiresAt = new Date(now.getTime() + DEFAULT_LOCK_LEASE_MS).toISOString();
+      await taskStore.renewLock(taskId, workerId, DEFAULT_LOCK_LEASE_MS);
+      return 'continue';
+    };
+
     try {
-      if (job.scope === 'full_catalog' || job.scope === 'catalog') {
-        await this.runCatalogCollection(job, signal);
-      } else if (job.scope === 'calendar') {
-        await this.runCalendarCollection(job, signal);
-      } else if (job.scope === 'entities') {
-        entityPendingReason = await this.runEntitiesCollection(job, signal, opts);
-      } else if (job.scope === 'studios') {
-        await this.runStudiosCollection(job, signal);
-      } else if (job.scope === 'current_season') {
+      task = await taskStore.getTask(taskId);
+      if (!task) {
+        return { ok: false, taskId, skipped: true, reason: 'Tarefa não encontrada no armazenamento persistente.' };
+      }
+      if (task.status === 'completed' || task.status === 'cancelled') {
+        return { ok: true, taskId, status: task.status, skipped: true, reason: 'Tarefa já finalizada.' };
+      }
+      if (task.controlSignal === 'pause') {
+        task.status = 'paused';
+        task.message = 'Tarefa pausada com checkpoint salvo.';
+        await taskStore.saveTask(task);
+        return { ok: true, taskId, status: 'paused', skipped: true };
+      }
+      if (task.controlSignal === 'cancel') {
+        task.status = 'cancelled';
+        task.finishedAt = new Date().toISOString();
+        task.message = 'Tarefa cancelada.';
+        await taskStore.saveTask(task);
+        return { ok: true, taskId, status: 'cancelled', skipped: true };
+      }
+
+      const now = new Date();
+      task.status = 'running';
+      task.executionMode = executionMode;
+      task.workerId = workerId;
+      task.attempts = (task.attempts ?? 0) + 1;
+      task.heartbeatAt = now.toISOString();
+      task.leaseExpiresAt = new Date(now.getTime() + DEFAULT_LOCK_LEASE_MS).toISOString();
+      task.message = `Executando no servidor (${task.scope}) · tentativa ${task.attempts}/${task.maxAttempts ?? DEFAULT_MAX_ATTEMPTS}.`;
+      appendTaskLog(task, 'info', task.message);
+      await taskStore.saveTask(task);
+      await localStore.persistCheckpointsAndJob(task);
+
+      const opts: StartJobOptions = {
+        scope: task.scope,
+        ...(task.options || {}),
+      };
+
+      if (task.scope === 'full_catalog' || task.scope === 'catalog') {
+        await this.runCatalogCollection(task, kitsuClient, signal, checkControlAndRenew, () => batchesExecuted++);
+      } else if (task.scope === 'calendar') {
+        await this.runCalendarCollection(task, signal);
+        batchesExecuted++;
+      } else if (task.scope === 'entities') {
+        entityPendingReason = await this.runEntitiesCollection(
+          task,
+          kitsuClient,
+          signal,
+          opts,
+          checkControlAndRenew,
+          () => batchesExecuted++,
+        );
+      } else if (task.scope === 'studios') {
+        await this.runStudiosCollection(task, kitsuClient, signal, checkControlAndRenew, () => batchesExecuted++);
+      } else if (task.scope === 'current_season') {
         const filter: Record<string, string> = {};
         if (opts.season) filter.season = opts.season.toLowerCase();
         if (opts.seasonYear) filter.seasonYear = String(opts.seasonYear);
-        await this.runCatalogCollection(job, signal, filter);
+        await this.runCatalogCollection(task, kitsuClient, signal, checkControlAndRenew, () => batchesExecuted++, filter);
       } else {
-        await this.runCatalogCollection(job, signal);
+        await this.runCatalogCollection(task, kitsuClient, signal, checkControlAndRenew, () => batchesExecuted++);
       }
 
-      const failedPagesCount = job.checkpoint.failedPages.length;
-      const failedCastingsCount = job.checkpoint.failedCastingsMediaIds?.length ?? 0;
-      const failedStaffCount = job.checkpoint.failedStaffMediaIds?.length ?? 0;
+      const failedPagesCount = task.checkpoint.failedPages.length;
+      const failedCastingsCount = task.checkpoint.failedCastingsMediaIds?.length ?? 0;
+      const failedStaffCount = task.checkpoint.failedStaffMediaIds?.length ?? 0;
       const reachedMaxPages = Boolean(
-        job.checkpoint.maxPages &&
-          job.currentPage >= job.checkpoint.maxPages &&
-          job.totalPages &&
-          job.checkpoint.maxPages < job.totalPages,
+        task.checkpoint.maxPages &&
+          task.currentPage >= task.checkpoint.maxPages &&
+          task.totalPages &&
+          task.checkpoint.maxPages < task.totalPages,
       );
 
-      if (this.pauseRequested) {
-        job.status = 'paused';
-        job.isCompleteResult = false;
-        job.pendingSummary = `Páginas com falha: ${failedPagesCount}. Próxima página: ${job.checkpoint.currentPage}.`;
-        job.message = `Coleta pausada com checkpoint salvo. ${job.pendingSummary}`;
+      if (controlState.value === 'cancel') {
+        task.status = 'cancelled';
+        task.isCompleteResult = false;
+        task.finishedAt = new Date().toISOString();
+        task.message = 'Tarefa cancelada. Todos os registros já coletados foram preservados.';
+      } else if (controlState.value === 'pause') {
+        task.status = 'paused';
+        task.isCompleteResult = false;
+        task.pendingSummary = `Páginas com falha: ${failedPagesCount}. Próxima página: ${task.checkpoint.currentPage}.`;
+        task.message = `Coleta pausada com checkpoint salvo. ${task.pendingSummary}`;
+      } else if (slicePausedForBudget) {
+        task.status = 'queued';
+        task.isCompleteResult = false;
+        task.pendingSummary = `Fatia concluída (${batchesExecuted} lote(s)). Retomará da pág. ${task.checkpoint.currentPage}.`;
+        task.message = `Aguardando próximo worker para continuar da pág. ${task.checkpoint.currentPage}.`;
       } else if (
         failedPagesCount > 0 ||
         failedCastingsCount > 0 ||
@@ -814,70 +1228,107 @@ class CollectorManager {
         reachedMaxPages ||
         Boolean(entityPendingReason)
       ) {
-        job.status = 'partial';
-        job.isCompleteResult = false;
+        task.status = 'partial';
+        task.isCompleteResult = false;
         const parts: string[] = [];
         if (failedPagesCount > 0) parts.push(`páginas com falha: ${failedPagesCount}`);
         if (failedCastingsCount > 0) parts.push(`castings com falha: ${failedCastingsCount}`);
         if (failedStaffCount > 0) parts.push(`staff com falha: ${failedStaffCount}`);
-        if (reachedMaxPages) parts.push(`limitado a ${job.checkpoint.maxPages} páginas`);
+        if (reachedMaxPages) parts.push(`limitado a ${task.checkpoint.maxPages} páginas`);
         if (entityPendingReason) parts.push(entityPendingReason);
-        job.pendingSummary = parts.join(' · ');
-        job.message = `Coleta parcial concluída. ${job.pendingSummary}`;
-        if (job.scope === 'full_catalog') {
+        task.pendingSummary = parts.join(' · ');
+        task.message = `Coleta parcial concluída. ${task.pendingSummary}`;
+        if (task.scope === 'full_catalog') {
           localStore.fullCatalogManifest.completenessStatus =
             failedPagesCount > 0 ? 'incomplete_with_errors' : 'partial';
         }
       } else {
-        job.status = 'completed';
-        job.isCompleteResult = true;
-        job.pendingSummary = null;
-        job.message = 'Coleta concluída com sucesso.';
-        if (job.scope === 'full_catalog') {
+        task.status = 'completed';
+        task.isCompleteResult = true;
+        task.pendingSummary = null;
+        task.pendingPages = [];
+        task.message = 'Coleta concluída com sucesso.';
+        if (task.scope === 'full_catalog') {
           localStore.fullCatalogManifest.completenessStatus = 'complete';
           localStore.fullCatalogManifest.completedAt = new Date().toISOString();
         }
       }
-      this.addLog(job.status === 'completed' ? 'info' : 'warn', job.message);
+
+      appendTaskLog(task, task.status === 'completed' ? 'info' : 'warn', task.message);
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Erro na execução';
-      job.status = this.cancelRequested ? 'cancelled' : 'error';
-      job.isCompleteResult = false;
-      job.lastError = msg;
-      job.message = `Erro: ${msg}`;
-      if (job.scope === 'full_catalog' && !this.cancelRequested) {
-        localStore.fullCatalogManifest.completenessStatus = 'incomplete_with_errors';
+      if (task) {
+        if (controlState.value === 'cancel') {
+          task.status = 'cancelled';
+          task.message = 'Tarefa cancelada.';
+        } else {
+          task.status = 'error';
+          recordTaskError(task, msg);
+          task.message = `Erro: ${msg} (progresso preservado no checkpoint pág. ${task.checkpoint.currentPage}).`;
+          if (task.scope === 'full_catalog') {
+            localStore.fullCatalogManifest.completenessStatus = 'incomplete_with_errors';
+          }
+        }
+        task.isCompleteResult = false;
+        appendTaskLog(task, task.status === 'cancelled' ? 'warn' : 'error', task.message);
       }
-      this.addLog('error', msg);
     } finally {
-      const statsEnd = this.kitsu.getStats();
-      job.requestsSent = statsEnd.totalRequests - statsStart.totalRequests;
-      job.retries = statsEnd.totalRetries - statsStart.totalRetries;
-      job.rateLimitRemaining = this.kitsu.lastRateLimit.remaining;
-      job.rateLimitResetAt = this.kitsu.lastRateLimit.resetAt;
-      job.finishedAt = job.status === 'paused' ? null : new Date().toISOString();
+      this.localAbortControllers.delete(taskId);
+      let chained = false;
+      if (task) {
+        const statsEnd = kitsuClient.getStats();
+        task.requestsSent = (task.requestsSent ?? 0) + (statsEnd.totalRequests - statsStart.totalRequests);
+        task.retries = (task.retries ?? 0) + (statsEnd.totalRetries - statsStart.totalRetries);
+        task.rateLimitRemaining = kitsuClient.lastRateLimit.remaining;
+        task.rateLimitResetAt = kitsuClient.lastRateLimit.resetAt;
+        task.leaseExpiresAt = null;
+        if (task.status === 'completed' || task.status === 'cancelled' || task.status === 'error' || task.status === 'partial') {
+          task.finishedAt = new Date().toISOString();
+        }
 
-      localStore.fullCatalogManifest.totalUniqueCollected = localStore.animes.size;
-      localStore.fullCatalogManifest.totalDuplicatesMerged = localStore.duplicatesDetected;
-      localStore.fullCatalogManifest.totalFailures =
-        job.checkpoint.failedPages.length +
-        (job.checkpoint.failedCastingsMediaIds?.length ?? 0) +
-        (job.checkpoint.failedStaffMediaIds?.length ?? 0);
+        localStore.fullCatalogManifest.totalUniqueCollected = localStore.animes.size;
+        localStore.fullCatalogManifest.totalDuplicatesMerged = localStore.duplicatesDetected;
+        localStore.fullCatalogManifest.totalFailures =
+          task.checkpoint.failedPages.length +
+          (task.checkpoint.failedCastingsMediaIds?.length ?? 0) +
+          (task.checkpoint.failedStaffMediaIds?.length ?? 0);
 
-      await localStore.persistDatasets();
-      await localStore.persistCheckpointsAndJob(job);
-      this.abortController = null;
+        await localStore.persistDatasets();
+        await localStore.persistCheckpointsAndJob(task);
+        await taskStore.saveTask(task);
+        await taskStore.releaseLock(taskId, workerId);
+
+        if (task.status === 'queued' && sliceOpts?.chainNextSliceOnNetlify && executionMode === 'netlify-background') {
+          const next = await this.dispatchWorker(taskId, 'netlify-background');
+          chained = next.dispatched;
+          appendTaskLog(task, next.dispatched ? 'info' : 'warn', `Continuação automática: ${next.detail}`);
+          await taskStore.saveTask(task);
+        }
+      } else {
+        await taskStore.releaseLock(taskId, workerId);
+      }
+
+      return {
+        ok: task ? task.status !== 'error' : false,
+        taskId,
+        status: task?.status,
+        chained,
+        batchesExecuted,
+        error: task?.status === 'error' ? task.lastError ?? undefined : undefined,
+      };
     }
   }
 
   private async runCatalogCollection(
     job: CollectorJobState,
+    kitsu: KitsuClient,
     signal: AbortSignal,
+    checkControl: () => Promise<'continue' | 'pause' | 'cancel' | 'slice_end'>,
+    onBatchDone: () => void,
     filterParams?: Record<string, string>,
   ): Promise<void> {
     const limit = KITSU_MAX_PAGE_LIMIT;
     const maxPages = job.checkpoint.maxPages;
-    const statsStart = this.kitsu.getStats();
 
     if (job.scope === 'full_catalog') {
       localStore.fullCatalogManifest.completenessStatus = 'in_progress';
@@ -887,10 +1338,13 @@ class CollectorManager {
     job.checkpoint.failedPages = [];
 
     const runBatch = async (pages: number[]): Promise<{ sawEnd: boolean }> => {
+      job.pendingPages = [...pages];
+      await taskStore.saveTask(job);
+
       const results = await Promise.all(
         pages.map(async (p) => {
           const offset = (p - 1) * limit;
-          const res = await this.kitsu.fetchAnimePage(offset, limit, '-popularityRank', filterParams, signal);
+          const res = await kitsu.fetchAnimePage(offset, limit, '-popularityRank', filterParams, signal);
           return { page: p, res };
         }),
       );
@@ -907,8 +1361,8 @@ class CollectorManager {
           if (!job.checkpoint.failedPages.includes(page)) {
             job.checkpoint.failedPages.push(page);
           }
-          job.lastError = res.error || `Falha na página Kitsu ${page}`;
-          this.addLog('warn', `Falha na página Kitsu ${page}: ${job.lastError} (registrada para retentativa).`);
+          recordTaskError(job, res.error || `Falha na página Kitsu ${page}`, page);
+          appendTaskLog(job, 'warn', `Falha na página Kitsu ${page}: ${job.lastError} (registrada para retentativa).`);
           continue;
         }
 
@@ -917,6 +1371,8 @@ class CollectorManager {
           job.totalPages = computedTotalPages;
           job.checkpoint.lastPage = computedTotalPages;
         }
+
+        job.completedPages = addUniqueNumber(job.completedPages, page);
 
         if (res.data.length === 0) {
           sawEnd = true;
@@ -938,16 +1394,16 @@ class CollectorManager {
         }
       }
 
+      job.pendingPages = [];
       job.checkpoint.processedItems = job.processedItems;
       job.checkpoint.updatedAt = new Date().toISOString();
-      const s = this.kitsu.getStats();
-      job.requestsSent = s.totalRequests - statsStart.totalRequests;
-      job.retries = s.totalRetries - statsStart.totalRetries;
-      job.rateLimitRemaining = this.kitsu.lastRateLimit.remaining;
+      job.rateLimitRemaining = kitsu.lastRateLimit.remaining;
+      onBatchDone();
 
-      this.addLog(
+      appendTaskLog(
+        job,
         batchFailed > 0 ? 'warn' : 'info',
-        `Lote Kitsu [${pages[0]}–${pages[pages.length - 1]}] (conc=${s.effectiveConcurrency}): recebidos=${batchReceived}, novos=${batchNew}, duplicados=${batchDup}, falhas=${batchFailed}. Total único=${localStore.animes.size}`,
+        `Lote Kitsu [${pages[0]}–${pages[pages.length - 1]}] (conc=${kitsu.getConcurrency()}): recebidos=${batchReceived}, novos=${batchNew}, duplicados=${batchDup}, falhas=${batchFailed}. Total único=${localStore.animes.size}`,
       );
 
       await localStore.persistDatasets([
@@ -961,13 +1417,16 @@ class CollectorManager {
         'relacoes',
       ]);
       await localStore.persistCheckpointsAndJob(job);
+      await taskStore.saveTask(job);
 
       return { sawEnd };
     };
 
-    if (pendingRetryPages.length > 0 && !this.pauseRequested && !this.cancelRequested) {
-      const batchSize = Math.max(1, this.kitsu.getConcurrency());
-      for (let i = 0; i < pendingRetryPages.length && !this.pauseRequested && !this.cancelRequested; i += batchSize) {
+    if (pendingRetryPages.length > 0) {
+      const batchSize = Math.max(1, kitsu.getConcurrency());
+      for (let i = 0; i < pendingRetryPages.length; i += batchSize) {
+        const ctrl = await checkControl();
+        if (ctrl !== 'continue') return;
         await runBatch(pendingRetryPages.slice(i, i + batchSize));
       }
     }
@@ -975,10 +1434,12 @@ class CollectorManager {
     let nextPage = Math.max(1, job.checkpoint.currentPage);
     let hasMore = true;
 
-    while (hasMore && !this.pauseRequested && !this.cancelRequested) {
+    while (hasMore) {
+      const ctrl = await checkControl();
+      if (ctrl !== 'continue') return;
       if (maxPages && nextPage > maxPages) break;
 
-      const batchSize = Math.max(1, this.kitsu.getConcurrency());
+      const batchSize = Math.max(1, kitsu.getConcurrency());
       const pages: number[] = [];
       for (let i = 0; i < batchSize; i++) {
         const candidate = nextPage + i;
@@ -993,6 +1454,7 @@ class CollectorManager {
       nextPage = pages[pages.length - 1] + 1;
       job.checkpoint.currentPage = nextPage;
       await localStore.persistCheckpointsAndJob(job);
+      await taskStore.saveTask(job);
 
       if (sawEnd || (job.checkpoint.lastPage && nextPage > job.checkpoint.lastPage)) {
         hasMore = false;
@@ -1000,7 +1462,13 @@ class CollectorManager {
     }
   }
 
-  private async runStudiosCollection(job: CollectorJobState, signal: AbortSignal): Promise<void> {
+  private async runStudiosCollection(
+    job: CollectorJobState,
+    kitsu: KitsuClient,
+    signal: AbortSignal,
+    checkControl: () => Promise<'continue' | 'pause' | 'cancel' | 'slice_end'>,
+    onBatchDone: () => void,
+  ): Promise<void> {
     const limit = KITSU_MAX_PAGE_LIMIT;
     const maxPages = job.checkpoint.maxPages;
     let studioPage = Math.max(1, job.checkpoint.studioPage ?? job.checkpoint.currentPage ?? 1);
@@ -1009,9 +1477,11 @@ class CollectorManager {
     let received = 0;
     let inserted = 0;
 
-    while (hasMore && !this.pauseRequested && !this.cancelRequested) {
+    while (hasMore) {
+      const ctrl = await checkControl();
+      if (ctrl !== 'continue') return;
       if (maxPages && studioPage > maxPages) break;
-      const batchSize = Math.max(1, this.kitsu.getConcurrency());
+      const batchSize = Math.max(1, kitsu.getConcurrency());
       const pages: number[] = [];
       for (let i = 0; i < batchSize; i++) {
         const p = studioPage + i;
@@ -1021,10 +1491,11 @@ class CollectorManager {
       }
       if (pages.length === 0) break;
 
+      job.pendingPages = [...pages];
       const results = await Promise.all(
         pages.map(async (p) => ({
           page: p,
-          res: await this.kitsu.fetchProducersPage((p - 1) * limit, limit, signal),
+          res: await kitsu.fetchProducersPage((p - 1) * limit, limit, signal),
         })),
       );
 
@@ -1032,8 +1503,8 @@ class CollectorManager {
       for (const { page, res } of results) {
         if (!res.ok) {
           if (!job.checkpoint.failedPages.includes(page)) job.checkpoint.failedPages.push(page);
-          job.lastError = res.error || `Falha em produtores pág. ${page}`;
-          this.addLog('warn', job.lastError);
+          recordTaskError(job, res.error || `Falha em produtores pág. ${page}`, page);
+          appendTaskLog(job, 'warn', job.lastError!);
           continue;
         }
         if (res.meta.count > 0) {
@@ -1041,6 +1512,7 @@ class CollectorManager {
           job.totalPages = totalPages;
           job.checkpoint.lastPage = totalPages;
         }
+        job.completedPages = addUniqueNumber(job.completedPages, page);
         if (res.data.length === 0) {
           sawEnd = true;
           continue;
@@ -1057,18 +1529,21 @@ class CollectorManager {
       }
 
       studioPage = pages[pages.length - 1] + 1;
+      job.pendingPages = [];
       job.currentPage = studioPage;
       job.checkpoint.currentPage = studioPage;
       job.checkpoint.studioPage = studioPage;
       job.checkpoint.updatedAt = new Date().toISOString();
+      onBatchDone();
       localStore.fullCatalogManifest.entityProgress.currentStudioPage = studioPage;
       await localStore.persistDatasets(['estudios']);
       await localStore.persistCheckpointsAndJob(job);
+      await taskStore.saveTask(job);
 
       if (sawEnd || (totalPages && studioPage > totalPages)) hasMore = false;
     }
 
-    this.addLog('info', `Produtoras/Estúdios Kitsu: recebidos=${received}, novos=${inserted}.`);
+    appendTaskLog(job, 'info', `Produtoras/Estúdios Kitsu: recebidos=${received}, novos=${inserted}.`);
   }
 
   private async runCalendarCollection(job: CollectorJobState, signal: AbortSignal): Promise<void> {
@@ -1094,11 +1569,8 @@ class CollectorManager {
           : null;
       const matchedAnime = localStore.findAnimeByMalId(idMal);
 
-      if (matchedAnime) {
-        matchedCount++;
-      } else {
-        unmatchedCount++;
-      }
+      if (matchedAnime) matchedCount++;
+      else unmatchedCount++;
 
       const record: CalendarScheduleRecord = {
         id,
@@ -1136,25 +1608,23 @@ class CollectorManager {
       job.processedItems++;
     }
 
-    this.addLog(
+    appendTaskLog(
+      job,
       unmatchedCount > 0 ? 'warn' : 'info',
       `Calendário Taizen coletado: ${items.length} transmissões (vinculadas ao Kitsu via idMal=${matchedCount}, sem vínculo=${unmatchedCount}).`,
     );
     await localStore.persistDatasets(['calendario', 'episodios-hoje', 'episodios']);
   }
 
-  /**
-   * Collects global Kitsu entities sequentially by category AND traverses per-anime
-   * castings (/castings?filter[media_type]=Anime&filter[media_id]=...) and staff (/anime/{id}/staff).
-   * Returns a pending reason string if work remains incomplete.
-   */
   private async runEntitiesCollection(
     job: CollectorJobState,
+    kitsu: KitsuClient,
     signal: AbortSignal,
     opts: StartJobOptions,
+    checkControl: () => Promise<'continue' | 'pause' | 'cancel' | 'slice_end'>,
+    onBatchDone: () => void,
   ): Promise<string | null> {
     const limit = KITSU_MAX_PAGE_LIMIT;
-    const statsStart = this.kitsu.getStats();
     const ep = localStore.fullCatalogManifest.entityProgress;
     ep.mode = 'exhaustive';
 
@@ -1165,7 +1635,7 @@ class CollectorManager {
       upsertFn: (raw: any) => boolean,
       persistKeys: Array<'personagens' | 'pessoas' | 'tags' | 'estudios'>,
       setPage: (p: number) => void,
-    ): Promise<{ received: number; inserted: number; dups: number; failed: number }> => {
+    ): Promise<{ received: number; inserted: number; dups: number; failed: number; stopped: boolean }> => {
       let page = Math.max(1, startPage);
       let totalPages: number | null = null;
       let hasMore = true;
@@ -1174,8 +1644,12 @@ class CollectorManager {
       let dups = 0;
       let failed = 0;
 
-      while (hasMore && !this.pauseRequested && !this.cancelRequested) {
-        const batchSize = Math.max(1, this.kitsu.getConcurrency());
+      while (hasMore) {
+        const ctrl = await checkControl();
+        if (ctrl !== 'continue') {
+          return { received, inserted, dups, failed, stopped: true };
+        }
+        const batchSize = Math.max(1, kitsu.getConcurrency());
         const pages: number[] = [];
         for (let i = 0; i < batchSize; i++) {
           const p = page + i;
@@ -1184,6 +1658,7 @@ class CollectorManager {
         }
         if (pages.length === 0) break;
 
+        job.pendingPages = [...pages];
         const results = await Promise.all(
           pages.map(async (p) => ({
             page: p,
@@ -1196,8 +1671,8 @@ class CollectorManager {
           if (!res.ok) {
             failed++;
             if (!job.checkpoint.failedPages.includes(p)) job.checkpoint.failedPages.push(p);
-            job.lastError = res.error || `Falha em ${label} pág. ${p}`;
-            this.addLog('warn', `Falha em ${label} pág. ${p}: ${job.lastError}`);
+            recordTaskError(job, res.error || `Falha em ${label} pág. ${p}`, p);
+            appendTaskLog(job, 'warn', `Falha em ${label} pág. ${p}: ${job.lastError}`);
             continue;
           }
           if (res.meta.count > 0) totalPages = Math.ceil(res.meta.count / limit);
@@ -1220,24 +1695,26 @@ class CollectorManager {
         }
 
         page = pages[pages.length - 1] + 1;
+        job.pendingPages = [];
         setPage(page);
         job.checkpoint.processedItems = job.processedItems;
         job.checkpoint.updatedAt = new Date().toISOString();
         ep.lastUpdatedAt = job.checkpoint.updatedAt;
+        onBatchDone();
         await localStore.persistDatasets(persistKeys);
         await localStore.persistCheckpointsAndJob(job);
+        await taskStore.saveTask(job);
 
         if (sawEnd || (totalPages && page > totalPages)) hasMore = false;
       }
 
-      return { received, inserted, dups, failed };
+      return { received, inserted, dups, failed, stopped: false };
     };
 
-    // 1. Global Characters
     const charStats = await paginateGlobal(
       'personagens',
       job.checkpoint.charPage ?? ep.currentCharPage ?? 1,
-      (offset, lim, sig) => this.kitsu.fetchCharactersPage(offset, lim, sig),
+      (offset, lim, sig) => kitsu.fetchCharactersPage(offset, lim, sig),
       (raw) => localStore.upsertCharacter(normalizeKitsuCharacter(raw)),
       ['personagens'],
       (p) => {
@@ -1245,12 +1722,12 @@ class CollectorManager {
         ep.currentCharPage = p;
       },
     );
+    if (charStats.stopped) return 'coleta interrompida durante personagens';
 
-    // 2. Global People (never sets isVoiceActor=true here — only castings prove VA role)
     const peopleStats = await paginateGlobal(
       'pessoas',
       job.checkpoint.staffPage ?? ep.currentStaffPage ?? 1,
-      (offset, lim, sig) => this.kitsu.fetchPeoplePage(offset, lim, sig),
+      (offset, lim, sig) => kitsu.fetchPeoplePage(offset, lim, sig),
       (raw) => localStore.upsertPerson(normalizeKitsuPerson(raw)),
       ['pessoas'],
       (p) => {
@@ -1258,12 +1735,12 @@ class CollectorManager {
         ep.currentStaffPage = p;
       },
     );
+    if (peopleStats.stopped) return 'coleta interrompida durante pessoas';
 
-    // 3. Global Categories / Tags
     const tagStats = await paginateGlobal(
       'tags/categorias',
       job.checkpoint.tagPage ?? ep.currentTagPage ?? 1,
-      (offset, lim, sig) => this.kitsu.fetchCategoriesPage(offset, lim, sig),
+      (offset, lim, sig) => kitsu.fetchCategoriesPage(offset, lim, sig),
       (raw) => localStore.upsertTag(normalizeKitsuTag(raw)),
       ['tags'],
       (p) => {
@@ -1271,12 +1748,12 @@ class CollectorManager {
         ep.currentTagPage = p;
       },
     );
+    if (tagStats.stopped) return 'coleta interrompida durante tags';
 
-    // 4. Global Producers / Studios
     const studioStats = await paginateGlobal(
       'estúdios/produtoras',
       job.checkpoint.studioPage ?? ep.currentStudioPage ?? 1,
-      (offset, lim, sig) => this.kitsu.fetchProducersPage(offset, lim, sig),
+      (offset, lim, sig) => kitsu.fetchProducersPage(offset, lim, sig),
       (raw) => localStore.upsertStudio(normalizeKitsuStudio(raw)),
       ['estudios'],
       (p) => {
@@ -1284,8 +1761,8 @@ class CollectorManager {
         ep.currentStudioPage = p;
       },
     );
+    if (studioStats.stopped) return 'coleta interrompida durante estúdios';
 
-    // 5. Per-anime Castings & Staff (strictly Kitsu animes only)
     const completedCastings = new Set<number>(ep.completedCastingsMediaIds || []);
     const completedStaff = new Set<number>(ep.completedStaffMediaIds || []);
     const failedCastings = new Set<number>(job.checkpoint.failedCastingsMediaIds || []);
@@ -1306,11 +1783,12 @@ class CollectorManager {
     let vaLinked = 0;
 
     for (const anime of targetAnimes) {
-      if (this.pauseRequested || this.cancelRequested) break;
+      const ctrl = await checkControl();
+      if (ctrl !== 'continue') break;
       ep.currentMediaId = anime.id;
 
       if (!completedCastings.has(anime.id) || opts.retryFailed) {
-        const cRes = await ingestCastingsForAnime(this.kitsu, anime.id, {
+        const cRes = await ingestCastingsForAnime(kitsu, anime.id, {
           signal,
           vaLanguage: opts.vaLanguage ?? job.checkpoint.vaLanguage ?? null,
         });
@@ -1321,6 +1799,7 @@ class CollectorManager {
           failedCastings.delete(anime.id);
         } else {
           failedCastings.add(anime.id);
+          recordTaskError(job, `castings anime #${anime.id}: ${cRes.error || 'falha'}`);
           ep.failedMedia.push({
             mediaId: anime.id,
             title: getDisplayTitle(anime.title),
@@ -1331,13 +1810,14 @@ class CollectorManager {
       }
 
       if (!completedStaff.has(anime.id) || opts.retryFailed) {
-        const sRes = await ingestStaffForAnime(this.kitsu, anime.id, { signal });
+        const sRes = await ingestStaffForAnime(kitsu, anime.id, { signal });
         staffProcessed += sRes.staffReceived;
         if (sRes.ok) {
           completedStaff.add(anime.id);
           failedStaff.delete(anime.id);
         } else {
           failedStaff.add(anime.id);
+          recordTaskError(job, `staff anime #${anime.id}: ${sRes.error || 'falha'}`);
           ep.failedMedia.push({
             mediaId: anime.id,
             title: getDisplayTitle(anime.title),
@@ -1359,31 +1839,30 @@ class CollectorManager {
       job.checkpoint.failedCastingsMediaIds = Array.from(failedCastings);
       job.checkpoint.failedStaffMediaIds = Array.from(failedStaff);
       ep.lastUpdatedAt = new Date().toISOString();
+      onBatchDone();
 
       await localStore.persistDatasets(['personagens', 'pessoas', 'dubladores', 'relacoes']);
       await localStore.persistCheckpointsAndJob(job);
+      await taskStore.saveTask(job);
     }
 
     ep.currentMediaId = null;
-    const statsEnd = this.kitsu.getStats();
-    job.requestsSent = statsEnd.totalRequests - statsStart.totalRequests;
-    job.retries = statsEnd.totalRetries - statsStart.totalRetries;
-
     const remainingPending = kitsuAnimes.filter(
       (a) => !completedCastings.has(a.id) || !completedStaff.has(a.id),
     ).length;
 
-    this.addLog(
+    appendTaskLog(
+      job,
       failedCastings.size > 0 || failedStaff.size > 0 || charStats.failed > 0 || peopleStats.failed > 0
         ? 'warn'
         : 'info',
-      `Entidades Kitsu (conc=${statsEnd.effectiveConcurrency}) — Personagens [Rec: ${charStats.received}, Novos: ${charStats.inserted}, Falhas: ${charStats.failed}], Pessoas [Rec: ${peopleStats.received}, Novos: ${peopleStats.inserted}, Falhas: ${peopleStats.failed}], Tags [Rec: ${tagStats.received}, Novos: ${tagStats.inserted}], Estúdios [Rec: ${studioStats.received}, Novos: ${studioStats.inserted}], Castings [Rec: ${castingsProcessed}, Dubladores vinculados: ${vaLinked}], Staff [Rec: ${staffProcessed}], Pendentes: ${remainingPending}.`,
+      `Entidades Kitsu (conc=${kitsu.getConcurrency()}) — Personagens [Rec: ${charStats.received}, Novos: ${charStats.inserted}, Falhas: ${charStats.failed}], Pessoas [Rec: ${peopleStats.received}, Novos: ${peopleStats.inserted}, Falhas: ${peopleStats.failed}], Tags [Rec: ${tagStats.received}, Novos: ${tagStats.inserted}], Estúdios [Rec: ${studioStats.received}, Novos: ${studioStats.inserted}], Castings [Rec: ${castingsProcessed}, Dubladores vinculados: ${vaLinked}], Staff [Rec: ${staffProcessed}], Pendentes: ${remainingPending}.`,
     );
 
     if (kitsuAnimes.length === 0) {
       return 'nenhum anime Kitsu no acervo para coletar castings/staff';
     }
-    if (remainingPending > 0 && !this.pauseRequested && !this.cancelRequested) {
+    if (remainingPending > 0) {
       return `castings/staff pendentes para ${remainingPending} anime(s) (de ${totalPendingBeforeLimit} no lote inicial)`;
     }
     return null;

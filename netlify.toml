@@ -1,0 +1,14 @@
+# Configuração Netlify para o Hikari-coletar (Koma)
+# Arquitetura de coleta em segundo plano independente do navegador:
+# - Background Function: netlify/functions/collector-worker-background.ts (até 15 min / 900s, HTTP 202 imediato)
+# - Scheduled Function:  netlify/functions/collector-recovery.ts (a cada 5 min, recupera tarefas interrompidas/enfileiradas)
+# - Persistência autoritativa: Netlify Blobs (store "koma-catalog", consistency: "strong")
+
+[build]
+  command = "npm run build"
+  publish = "dist/client"
+
+[functions]
+  directory = "netlify/functions"
+  node_bundler = "esbuild"
+  included_files = ["data/**"]

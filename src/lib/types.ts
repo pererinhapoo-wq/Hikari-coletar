@@ -393,12 +393,33 @@ export type CollectorJobScope =
 
 export type CollectorJobStatus =
   | 'idle'
+  | 'queued'
   | 'running'
   | 'paused'
   | 'completed'
   | 'partial'
   | 'error'
   | 'cancelled';
+
+export type CollectorControlSignal = 'run' | 'pause' | 'cancel';
+
+export type CollectorExecutionMode = 'netlify-background' | 'local-worker';
+
+export interface CollectorTaskError {
+  at: string;
+  message: string;
+  page?: number;
+  attempt: number;
+}
+
+export interface CollectorLockRecord {
+  taskId: string;
+  workerId: string;
+  acquiredAt: string;
+  heartbeatAt: string;
+  leaseExpiresAt: string;
+  executionMode: CollectorExecutionMode;
+}
 
 export type CompletenessStatus = 'not_started' | 'in_progress' | 'partial' | 'incomplete_with_errors' | 'complete';
 
@@ -510,11 +531,21 @@ export interface CollectorJobState {
   id: string;
   scope: CollectorJobScope;
   status: CollectorJobStatus;
+  controlSignal?: CollectorControlSignal;
+  executionMode?: CollectorExecutionMode;
+  createdAt?: string;
   startedAt: string;
   updatedAt: string;
   finishedAt: string | null;
+  heartbeatAt?: string | null;
+  leaseExpiresAt?: string | null;
+  workerId?: string | null;
+  attempts?: number;
+  maxAttempts?: number;
   currentPage: number;
   totalPages: number | null;
+  completedPages?: number[];
+  pendingPages?: number[];
   processedItems: number;
   targetItems: number | null;
   requestsSent: number;
@@ -523,11 +554,23 @@ export interface CollectorJobState {
   rateLimitRemaining: number | null;
   rateLimitResetAt: number | null;
   lastError: string | null;
+  errors?: CollectorTaskError[];
   message: string;
   isCompleteResult: boolean;
   pendingSummary: string | null;
   checkpoint: CheckpointState;
   logs: CollectorLogEntry[];
+  options?: {
+    maxPages?: number;
+    perPage?: number;
+    maxItems?: number;
+    allEntities?: boolean;
+    retryFailed?: boolean;
+    vaLanguage?: string | null;
+    includeAdult?: boolean;
+    season?: MediaSeason;
+    seasonYear?: number;
+  };
 }
 
 export interface QualityIssueSample {

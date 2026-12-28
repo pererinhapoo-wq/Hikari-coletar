@@ -35,6 +35,11 @@ import type {
 
 interface AdminStatusPayload {
   job: CollectorJobState | null;
+  activeTask?: CollectorJobState | null;
+  tasks?: CollectorJobState[];
+  lockExpired?: boolean;
+  executionMode?: 'netlify-background' | 'local-worker';
+  storageBackend?: 'netlify-blobs' | 'local-fallback';
   checkpoints: Partial<Record<CollectorJobScope, CheckpointState>>;
   rateLimit: { limit: number | null; remaining: number | null; resetAt: number | null };
   isRunning: boolean;
@@ -174,16 +179,18 @@ function getJobStatusLabel(status: CollectorJobState['status']): {
   colorClass: string;
 } {
   switch (status) {
+    case 'queued':
+      return { label: 'Aguardando worker', colorClass: 'text-status-warn' };
     case 'running':
-      return { label: 'Em andamento', colorClass: 'text-accent' };
+      return { label: 'Executando no servidor', colorClass: 'text-accent' };
     case 'completed':
-      return { label: 'Concluída integralmente', colorClass: 'text-status-ok' };
+      return { label: 'Concluída', colorClass: 'text-status-ok' };
     case 'partial':
-      return { label: 'Parcial (há pendências)', colorClass: 'text-status-warn' };
+      return { label: 'Parcialmente concluída', colorClass: 'text-status-warn' };
     case 'paused':
       return { label: 'Pausada (checkpoint salvo)', colorClass: 'text-status-warn' };
     case 'error':
-      return { label: 'Interrompida com erro (dados preservados)', colorClass: 'text-status-err' };
+      return { label: 'Com erro (dados preservados)', colorClass: 'text-status-err' };
     case 'cancelled':
       return { label: 'Cancelada', colorClass: 'text-ink-muted' };
     default:
@@ -229,6 +236,10 @@ function AdminPage() {
   }, []);
 
   useEffect(() => {
+    void refreshStatus();
+  }, [refreshStatus]);
+
+  useEffect(() => {
     const intervalMs = data.isRunning ? 1500 : 10000;
     const id = window.setInterval(() => {
       void refreshStatus();
@@ -260,7 +271,10 @@ function AdminPage() {
     }
   };
 
-  const sendControl = async (action: 'pause' | 'cancel' | 'reset') => {
+  const sendControl = async (
+    action: 'pause' | 'cancel' | 'resume' | 'recover' | 'reset',
+    taskId?: string,
+  ) => {
     setErrorMsg(null);
     setActionMsg(null);
     setBusy(true);
@@ -268,7 +282,7 @@ function AdminPage() {
       const res = await fetch('/api/collector/control', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action }),
+        body: JSON.stringify({ action, taskId }),
       });
       const json = (await res.json()) as { message?: string; error?: string };
       if (!res.ok) {
@@ -553,49 +567,92 @@ function AdminPage() {
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
               <p className="text-xs font-mono text-ink-subtle">
-                Última execução · escopo: {job.scope} · {formatDateTimePt(job.updatedAt)}
+                Tarefa: {job.id} · escopo: {job.scope} · execução:{' '}
+                {job.executionMode ?? data.executionMode ?? 'local-worker'} · persistência:{' '}
+                {data.storageBackend === 'netlify-blobs' ? 'Netlify Blobs' : 'local'} ·{' '}
+                {formatDateTimePt(job.updatedAt)}
               </p>
               <p className={`text-sm font-semibold mt-0.5 ${jobStatusInfo.colorClass}`}>
                 {jobStatusInfo.label} — {job.message}
               </p>
+              <p className="text-xs text-ink-muted mt-0.5">
+                A coleta executa no servidor em segundo plano — fechar esta aba ou desligar o celular não interrompe o processo.
+              </p>
             </div>
 
-            {data.isRunning && (
-              <div className="flex items-center gap-2 shrink-0">
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              {(data.isRunning || job.status === 'running' || job.status === 'queued') && (
+                <>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => void sendControl('pause', job.id)}
+                    className="inline-flex items-center gap-1.5 h-10 px-3.5 text-xs font-medium bg-surface-elevated border border-hairline hover:border-status-warn rounded-md text-ink cursor-pointer"
+                  >
+                    <Pause className="w-3.5 h-3.5" />
+                    Pausar
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => void sendControl('cancel', job.id)}
+                    className="inline-flex items-center gap-1.5 h-10 px-3.5 text-xs font-medium bg-surface-elevated border border-hairline hover:border-status-err rounded-md text-status-err cursor-pointer"
+                  >
+                    <Square className="w-3.5 h-3.5" />
+                    Cancelar
+                  </button>
+                </>
+              )}
+
+              {!data.isRunning && (job.status === 'paused' || job.status === 'partial' || job.status === 'error') && (
                 <button
                   type="button"
                   disabled={busy}
-                  onClick={() => void sendControl('pause')}
-                  className="inline-flex items-center gap-1.5 h-10 px-3.5 text-xs font-medium bg-surface-elevated border border-hairline hover:border-status-warn rounded-md text-ink cursor-pointer"
+                  onClick={() => void sendControl('resume', job.id)}
+                  className="inline-flex items-center gap-1.5 h-10 px-3.5 text-xs font-semibold bg-accent hover:bg-accent-hover text-white rounded-md cursor-pointer"
                 >
-                  <Pause className="w-3.5 h-3.5" />
-                  Pausar
+                  <Play className="w-3.5 h-3.5" />
+                  Retomar tarefa
                 </button>
+              )}
+
+              {(data.lockExpired || job.status === 'queued' || job.status === 'error') && (
                 <button
                   type="button"
                   disabled={busy}
-                  onClick={() => void sendControl('cancel')}
-                  className="inline-flex items-center gap-1.5 h-10 px-3.5 text-xs font-medium bg-surface-elevated border border-hairline hover:border-status-err rounded-md text-status-err cursor-pointer"
+                  onClick={() => void sendControl('recover')}
+                  className="inline-flex items-center gap-1.5 h-10 px-3.5 text-xs font-medium bg-surface-elevated border border-status-warn/50 hover:border-status-warn text-status-warn rounded-md cursor-pointer"
                 >
-                  <Square className="w-3.5 h-3.5" />
-                  Cancelar
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  Recuperar interrompida
                 </button>
-              </div>
-            )}
+              )}
+            </div>
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-5 gap-4 text-xs font-mono text-ink-muted tabular-nums">
+          <div className="grid grid-cols-2 sm:grid-cols-6 gap-4 text-xs font-mono text-ink-muted tabular-nums">
             <div>
               <span className="text-ink-subtle block">Processados</span>
               <span className="text-ink">{job.processedItems}</span>
             </div>
             <div>
-              <span className="text-ink-subtle block">Requisições</span>
-              <span className="text-ink">{job.requestsSent}</span>
+              <span className="text-ink-subtle block">Páginas (ok / pend / falha)</span>
+              <span className="text-ink">
+                {job.completedPages?.length ?? 0} / {job.pendingPages?.length ?? 0} /{' '}
+                {job.checkpoint?.failedPages?.length ?? 0}
+              </span>
             </div>
             <div>
-              <span className="text-ink-subtle block">Retries / Backoff</span>
-              <span className="text-ink">{job.retries}</span>
+              <span className="text-ink-subtle block">Tentativas</span>
+              <span className="text-ink">
+                {job.attempts ?? 1} / {job.maxAttempts ?? 5}
+              </span>
+            </div>
+            <div>
+              <span className="text-ink-subtle block">Requisições / Retries</span>
+              <span className="text-ink">
+                {job.requestsSent} / {job.retries}
+              </span>
             </div>
             <div>
               <span className="text-ink-subtle block">Duplicados mesclados</span>

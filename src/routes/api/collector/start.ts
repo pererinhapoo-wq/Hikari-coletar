@@ -46,7 +46,15 @@ export const Route = createFileRoute('/api/collector/start')({
             );
           }
           const job = await collectorManager.startJob(parsed.data);
-          return Response.json({ ok: true, job }, { status: 202 });
+          return Response.json(
+            {
+              ok: true,
+              taskId: job.id,
+              executionMode: job.executionMode ?? 'local-worker',
+              job,
+            },
+            { status: 202 },
+          );
         } catch (err) {
           const message = err instanceof Error ? err.message : 'Erro ao iniciar coleta.';
           return Response.json({ error: message }, { status: 409 });
