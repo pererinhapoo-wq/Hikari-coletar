@@ -111,7 +111,7 @@ function SeasonPage() {
       {catalog.items.length === 0 ? (
         <EmptyState
           title="Nenhum anime coletado para esta temporada"
-          description="Execute a coleta da temporada atual na Central para carregar os lançamentos reais diretamente do AniList."
+          description="Execute a coleta da temporada atual na Central para carregar os lançamentos reais diretamente do Kitsu."
           actionLabel="Coletar temporada"
           actionTo="/admin"
         />

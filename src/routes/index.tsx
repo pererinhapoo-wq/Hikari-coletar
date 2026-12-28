@@ -24,7 +24,7 @@ function HomePage() {
       <div className="max-w-[1360px] mx-auto px-4 sm:px-6 lg:px-8 py-16 md:py-24">
         <div className="max-w-3xl mb-14 space-y-5">
           <p className="text-xs font-mono tracking-wide text-ink-muted">
-            Portal independente · AniList GraphQL · Banners Kitsu
+            Portal independente · Kitsu API · Calendário Taizen
           </p>
           <h1 className="text-4xl sm:text-5xl lg:text-6xl font-bold tracking-tight leading-[1.06] text-ink">
             Catálogo completo de animes e central de exportação em um só lugar.
@@ -38,7 +38,7 @@ function HomePage() {
 
         <EmptyState
           title="O cache local ainda está vazio"
-          description="Acesse a Central de Coleta para buscar os dados reais do AniList (e banners horizontais do Kitsu para as páginas de detalhes). Todo o portal passará a responder instantaneamente a partir do cache local."
+          description="Acesse a Central de Coleta para buscar os dados reais do Kitsu e o calendário do Taizen. Todo o portal passará a responder instantaneamente a partir do cache local."
           actionLabel="Iniciar primeira coleta"
           actionTo="/admin"
         />
@@ -47,7 +47,7 @@ function HomePage() {
           <div>
             <p className="text-xs font-mono text-ink-subtle mb-2">01. Catálogo principal</p>
             <p className="text-sm text-ink-muted leading-relaxed">
-              Títulos em múltiplos idiomas, sinopses, gêneros, tags, notas, status e IDs AniList/MAL.
+              Títulos em múltiplos idiomas, sinopses, gêneros, tags, notas, status e IDs Kitsu/MAL.
             </p>
           </div>
           <div>
@@ -198,7 +198,7 @@ function HomePage() {
                 Episódios de hoje
               </h2>
               <p className="text-sm text-ink-muted mt-1">
-                Transmissões agendadas para o dia atual segundo o calendário do AniList.
+                Transmissões agendadas para o dia atual segundo o calendário do Taizen.
               </p>
             </div>
             <Link
@@ -212,30 +212,47 @@ function HomePage() {
 
           {snapshot.todaySchedule.length > 0 ? (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-              {snapshot.todaySchedule.slice(0, 8).map((item) => (
-                <Link
-                  key={item.id}
-                  to="/anime/$id"
-                  params={{ id: String(item.mediaId) }}
-                  className="group flex items-center gap-3.5 p-3 rounded-md bg-surface border border-hairline hover:border-ink-subtle/60 transition-colors"
-                >
-                  <div className="w-12 h-16 rounded overflow-hidden shrink-0 bg-surface-elevated">
-                    <SafeImage
-                      src={item.coverLarge}
-                      alt={item.titleEnglish || item.titleRomaji || 'Anime'}
-                      className="w-full h-full object-cover"
-                    />
-                  </div>
-                  <div className="min-w-0 flex-1 space-y-1">
-                    <p className="text-sm font-semibold text-ink line-clamp-1 group-hover:text-accent transition-colors">
-                      {item.titleEnglish || item.titleRomaji}
-                    </p>
-                    <p className="text-xs font-mono tabular-nums text-ink-muted">
-                      Ep. {item.episode} · <AiringTimeText airingAt={item.airingAt} />
-                    </p>
-                  </div>
-                </Link>
-              ))}
+              {snapshot.todaySchedule.slice(0, 8).map((item) => {
+                const inner = (
+                  <>
+                    <div className="w-12 h-16 rounded overflow-hidden shrink-0 bg-surface-elevated">
+                      <SafeImage
+                        src={item.coverLarge}
+                        alt={item.titleEnglish || item.titleRomaji || 'Anime'}
+                        className="w-full h-full object-cover"
+                      />
+                    </div>
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <p className="text-sm font-semibold text-ink line-clamp-1 group-hover:text-accent transition-colors">
+                        {item.titleEnglish || item.titleRomaji}
+                      </p>
+                      <p className="text-xs font-mono tabular-nums text-ink-muted">
+                        Ep. {item.episode} · <AiringTimeText airingAt={item.airingAt} />
+                      </p>
+                    </div>
+                  </>
+                );
+                if (item.mediaId === null || item.mediaId === undefined) {
+                  return (
+                    <div
+                      key={item.id}
+                      className="flex items-center gap-3.5 p-3 rounded-md bg-surface border border-hairline"
+                    >
+                      {inner}
+                    </div>
+                  );
+                }
+                return (
+                  <Link
+                    key={item.id}
+                    to="/anime/$id"
+                    params={{ id: String(item.mediaId) }}
+                    className="group flex items-center gap-3.5 p-3 rounded-md bg-surface border border-hairline hover:border-ink-subtle/60 transition-colors"
+                  >
+                    {inner}
+                  </Link>
+                );
+              })}
             </div>
           ) : (
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border border-hairline bg-surface rounded-md px-5 py-4 text-sm text-ink-muted">
@@ -285,7 +302,7 @@ function HomePage() {
                   Temporada: {snapshot.currentSeason.labelPt}
                 </h2>
                 <p className="text-sm text-ink-muted mt-1">
-                  Obras organizadas por ano e estação conforme o catálogo do AniList.
+                  Obras organizadas por ano e estação conforme o catálogo do Kitsu.
                 </p>
               </div>
               <Link

@@ -99,7 +99,7 @@ function PeoplePage() {
       {data.items.length === 0 ? (
         <EmptyState
           title="Nenhuma pessoa coletada ainda"
-          description="Use a Central de Coleta para importar personagens, dubladores e equipe técnica diretamente do AniList."
+          description="Use a Central de Coleta para importar personagens, dubladores e equipe técnica diretamente do Kitsu."
           actionLabel="Abrir Central"
           actionTo="/admin"
         />

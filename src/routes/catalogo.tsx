@@ -218,7 +218,7 @@ function CatalogPage() {
           description={
             hasFilters
               ? 'Tente remover algum filtro ou coletar mais páginas na Central.'
-              : 'Execute a coleta de catálogo ou da temporada atual na Central para exibir os registros reais do AniList.'
+              : 'Execute a coleta de catálogo ou da temporada atual na Central para exibir os registros reais do Kitsu.'
           }
           actionLabel={hasFilters ? 'Limpar e ver todos' : 'Abrir Central'}
           actionTo={hasFilters ? '/catalogo' : '/admin'}

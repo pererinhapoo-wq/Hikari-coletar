@@ -100,7 +100,7 @@ function AnimeDetailPage() {
 
             <div className="mt-5 space-y-2 text-xs font-mono text-ink-muted tabular-nums">
               <div className="flex justify-between py-1.5 border-b border-hairline">
-                <span>AniList ID</span>
+                <span>Kitsu ID</span>
                 <span className="text-ink">{anime.id}</span>
               </div>
               <div className="flex justify-between py-1.5 border-b border-hairline">
@@ -176,7 +176,7 @@ function AnimeDetailPage() {
                 </p>
               ) : (
                 <p className="text-sm text-ink-subtle">
-                  Sinopse não disponibilizada pelo AniList para este título.
+                  Sinopse não disponibilizada pelo Kitsu para este título.
                 </p>
               )}
             </div>
@@ -392,7 +392,7 @@ function AnimeDetailPage() {
                   Episódios e agenda disponíveis
                 </h2>
                 <span className="text-xs font-mono text-ink-subtle">
-                  Fonte: AniList streamingEpisodes / airingSchedules
+                  Fonte: Kitsu catálogo / Taizen agenda
                 </span>
               </div>
 

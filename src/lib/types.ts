@@ -1,3 +1,6 @@
+export const SCHEMA_VERSION = 2;
+export const IDENTITY_PROVIDER = 'kitsu' as const;
+
 export type MediaSeason = 'WINTER' | 'SPRING' | 'SUMMER' | 'FALL';
 
 export type MediaFormat =
@@ -26,6 +29,7 @@ export type DatasetKey =
   | 'anime-tags'
   | 'temporadas'
   | 'anime-temporadas'
+  | 'episodios'
   | 'calendario'
   | 'episodios-hoje'
   | 'relacoes'
@@ -44,11 +48,11 @@ export interface FuzzyDate {
 }
 
 export interface KitsuBannerRecord {
-  anilistId: number;
+  kitsuAnimeId: number;
   idMal: number | null;
   kitsuId: string | null;
   slug: string | null;
-  matchMethod: 'mal_mapping' | 'anilist_mapping' | 'title_search' | 'none';
+  matchMethod: 'kitsu_direct' | 'mal_mapping' | 'title_search' | 'none';
   coverImage: {
     tiny: string | null;
     small: string | null;
@@ -59,7 +63,7 @@ export interface KitsuBannerRecord {
 }
 
 export interface AnimeTag {
-  id: number;
+  id: string | number;
   name: string;
   category: string | null;
   rank: number | null;
@@ -69,6 +73,7 @@ export interface AnimeTag {
 
 export interface TagRecord {
   id: string | number;
+  source?: 'kitsu';
   name: string;
   slug: string;
   totalMediaCount: number;
@@ -77,13 +82,13 @@ export interface TagRecord {
 
 export interface AnimeTagRecord {
   id: string;
-  animeId: number;
-  tagId: string | number;
+  animeId: number; // Kitsu Anime ID
+  tagId: string | number; // Kitsu Category ID
 }
 
 export interface AnimeRelationRef {
   relationType: string | null;
-  targetId: number;
+  targetId: number; // Kitsu Anime ID
   targetType: string | null;
   targetFormat: string | null;
   targetTitleRomaji: string | null;
@@ -100,9 +105,9 @@ export interface AnimeTrailer {
 }
 
 export interface AnimeRecord {
-  id: number; // AniList Media ID
-  idMal: number | null;
-  source: 'anilist';
+  id: number; // Kitsu Anime ID (Primary Key)
+  idMal: number | null; // Secondary external ID from Kitsu mappings (myanimelist/anime)
+  source: 'kitsu';
   siteUrl: string | null;
   title: {
     romaji: string | null;
@@ -170,8 +175,8 @@ export interface AnimeRecord {
 }
 
 export interface CharacterRecord {
-  id: number; // AniList Character ID
-  source: 'anilist';
+  id: number; // Kitsu Character ID (Primary Key)
+  source: 'kitsu';
   siteUrl: string | null;
   name: {
     first: string | null;
@@ -192,13 +197,13 @@ export interface CharacterRecord {
   age: string | null;
   bloodType: string | null;
   favourites: number | null;
-  mediaIds: number[];
+  mediaIds: number[]; // Kitsu Anime IDs
   collectedAt: string;
 }
 
 export interface PersonRecord {
-  id: number; // AniList Staff ID
-  source: 'anilist';
+  id: number; // Kitsu Person ID (Primary Key)
+  source: 'kitsu';
   siteUrl: string | null;
   name: {
     first: string | null;
@@ -225,15 +230,15 @@ export interface PersonRecord {
   bloodType: string | null;
   favourites: number | null;
   isVoiceActor: boolean;
-  mediaIds: number[];
+  mediaIds: number[]; // Kitsu Anime IDs
   roles: string[];
   collectedAt: string;
 }
 
 export interface VoiceActorRecord {
-  id: number; // Same AniList Staff ID — preserved for relational joins
-  staffId: number;
-  source: 'anilist';
+  id: number; // Same Kitsu Person ID — only created when a casting confirms voiceActor=true
+  staffId: number; // FK -> pessoas.id (Kitsu Person ID)
+  source: 'kitsu';
   siteUrl: string | null;
   nameFull: string | null;
   nameNative: string | null;
@@ -242,19 +247,19 @@ export interface VoiceActorRecord {
   imageLarge: string | null;
   imageMedium: string | null;
   favourites: number | null;
-  characterIds: number[];
-  mediaIds: number[];
+  characterIds: number[]; // Kitsu Character IDs
+  mediaIds: number[]; // Kitsu Anime IDs
   collectedAt: string;
 }
 
 export interface StudioRecord {
-  id: number; // AniList Studio ID
-  source: 'anilist';
+  id: number; // Kitsu Producer ID (Primary Key)
+  source: 'kitsu';
   name: string;
   isAnimationStudio: boolean;
   siteUrl: string | null;
   favourites: number | null;
-  mediaIds: number[];
+  mediaIds: number[]; // Kitsu Anime IDs
   collectedAt: string;
 }
 
@@ -276,8 +281,8 @@ export interface StreamingEpisodeRef {
 }
 
 export interface EpisodeBundleRecord {
-  id: string; // "media-{anilistId}"
-  mediaId: number;
+  id: string; // "media-{kitsuAnimeId}"
+  mediaId: number; // Kitsu Anime ID
   idMal: number | null;
   titleRomaji: string | null;
   titleEnglish: string | null;
@@ -286,18 +291,22 @@ export interface EpisodeBundleRecord {
   totalEpisodes: number | null;
   durationMinutes: number | null;
   nextAiringEpisode: {
-    id: number;
+    id: string | number;
     episode: number;
     airingAt: number;
   } | null;
   streamingEpisodes: StreamingEpisodeRef[];
-  airingScheduleIds: number[];
+  airingScheduleIds: Array<string | number>;
   updatedAt: string;
 }
 
 export interface CalendarScheduleRecord {
-  id: number; // AniList AiringSchedule ID
-  mediaId: number;
+  id: string | number; // Deterministic schedule ID (Taizen anime ID + airingAt)
+  source?: 'taizen';
+  mediaId: number | null; // Kitsu Anime ID when matched deterministically via idMal; null if unmatched
+  taizenAnimeId?: string | number | null;
+  idMal?: number | null;
+  matchMethod?: 'mal_mapping' | 'unmatched';
   episode: number;
   airingAt: number; // Unix seconds
   airingAtIso: string;
@@ -433,12 +442,14 @@ export interface EntityFailureRecord {
 
 export interface FullCatalogManifest {
   version: number;
+  schemaVersion?: number;
+  identityProvider?: 'kitsu';
   completenessStatus: CompletenessStatus;
   startedAt: string | null;
   lastRunAt: string | null;
   completedAt: string | null;
   includeAdult: boolean;
-  highestSeenAniListId: number | null;
+  highestSeenKitsuId: number | null;
   lastSyncedUpdatedAt: number | null;
   totalProcessed: number;
   totalUniqueCollected: number;
@@ -448,17 +459,24 @@ export interface FullCatalogManifest {
   entityProgress: {
     mode: 'exhaustive' | 'idle';
     completedMediaIds: number[];
+    completedCastingsMediaIds?: number[];
+    completedStaffMediaIds?: number[];
     failedMedia: EntityFailureRecord[];
     currentMediaId: number | null;
     currentCharPage: number;
     currentStaffPage: number;
+    currentTagPage?: number;
+    currentStudioPage?: number;
     lastUpdatedAt: string | null;
   };
   apiLimitationsNote: string[];
+  legacyMigrationNotice?: string | null;
 }
 
 export interface CheckpointState {
   scope: CollectorJobScope;
+  schemaVersion?: number;
+  identityProvider?: 'kitsu';
   currentPage: number;
   lastPage: number | null;
   perPage: number;
@@ -469,6 +487,11 @@ export interface CheckpointState {
   cursorIndex: number;
   charPage?: number;
   staffPage?: number;
+  tagPage?: number;
+  studioPage?: number;
+  castingsCursorIndex?: number;
+  failedCastingsMediaIds?: number[];
+  failedStaffMediaIds?: number[];
   season?: MediaSeason;
   seasonYear?: number;
   sort?: string;
@@ -548,7 +571,13 @@ export interface QualityReport {
   };
   orphanChecks: {
     relationsMissingMedia: number;
+    relationsMissingCharacter?: number;
+    relationsMissingPerson?: number;
+    relationsMissingStudio?: number;
+    animeTagsMissingMedia?: number;
+    animeTagsMissingTag?: number;
     calendarMissingMedia: number;
+    calendarUnmatched?: number;
   };
   samples: {
     missingDescription: QualityIssueSample[];
@@ -583,8 +612,8 @@ export const TURSO_EXPORT_MAP: Array<{
     fileName: 'animes',
     tursoDb: 'hikari-catalog-principal',
     tursoFolder: '01-catalog-principal',
-    description: 'Catálogo principal de animes, títulos, sinopses, IDs Kitsu, notas e capas.',
-    primaryKey: 'id',
+    description: 'Catálogo principal de animes (fonte exclusiva: Kitsu), títulos, sinopses, idMal secundário, notas, capas e banners.',
+    primaryKey: 'id (Kitsu Anime ID)',
     foreignKeys: ['studioIds -> estudios.id'],
   },
   {
@@ -593,7 +622,7 @@ export const TURSO_EXPORT_MAP: Array<{
     tursoDb: 'hikari-catalog-principal',
     tursoFolder: '01-catalog-principal',
     description: 'Todas as tags e categorias/gêneros disponíveis no Kitsu.',
-    primaryKey: 'id',
+    primaryKey: 'id (Kitsu Category ID)',
     foreignKeys: [],
   },
   {
@@ -601,7 +630,7 @@ export const TURSO_EXPORT_MAP: Array<{
     fileName: 'anime-tags',
     tursoDb: 'hikari-catalog-principal',
     tursoFolder: '01-catalog-principal',
-    description: 'Relação N:N entre animes e tags/categorias do Kitsu.',
+    description: 'Relação N:N entre animes (Kitsu) e tags/categorias (Kitsu).',
     primaryKey: 'id',
     foreignKeys: ['animeId -> animes.id', 'tagId -> tags.id'],
   },
@@ -610,7 +639,7 @@ export const TURSO_EXPORT_MAP: Array<{
     fileName: 'temporadas',
     tursoDb: 'hikari-catalog-principal',
     tursoFolder: '01-catalog-principal',
-    description: 'Temporadas de animes (inverno, primavera, verão, outono e anos).',
+    description: 'Temporadas de animes derivadas de seasonYear e season do Kitsu.',
     primaryKey: 'id',
     foreignKeys: [],
   },
@@ -619,7 +648,7 @@ export const TURSO_EXPORT_MAP: Array<{
     fileName: 'anime-temporadas',
     tursoDb: 'hikari-catalog-principal',
     tursoFolder: '01-catalog-principal',
-    description: 'Relação N:N entre animes e temporadas.',
+    description: 'Relação N:N entre animes (Kitsu) e temporadas.',
     primaryKey: 'id',
     foreignKeys: ['animeId -> animes.id', 'seasonId -> temporadas.id'],
   },
@@ -629,7 +658,7 @@ export const TURSO_EXPORT_MAP: Array<{
     tursoDb: 'hikari-entities',
     tursoFolder: '02-entities',
     description: 'Personagens com nomes, descrições e imagens do Kitsu.',
-    primaryKey: 'id',
+    primaryKey: 'id (Kitsu Character ID)',
     foreignKeys: [],
   },
   {
@@ -637,8 +666,8 @@ export const TURSO_EXPORT_MAP: Array<{
     fileName: 'pessoas',
     tursoDb: 'hikari-entities',
     tursoFolder: '02-entities',
-    description: 'Pessoas, diretores, produtores e equipe técnica.',
-    primaryKey: 'id',
+    description: 'Pessoas, equipe técnica e atores de voz do Kitsu.',
+    primaryKey: 'id (Kitsu Person ID)',
     foreignKeys: [],
   },
   {
@@ -646,17 +675,17 @@ export const TURSO_EXPORT_MAP: Array<{
     fileName: 'dubladores',
     tursoDb: 'hikari-entities',
     tursoFolder: '02-entities',
-    description: 'Dubladores e atores de voz.',
-    primaryKey: 'id',
-    foreignKeys: ['staffId -> pessoas.id'],
+    description: 'Dubladores comprovados via castings do Kitsu (voiceActor=true), com idiomas preservados.',
+    primaryKey: 'id (Kitsu Person ID)',
+    foreignKeys: ['staffId -> pessoas.id', 'characterIds -> personagens.id', 'mediaIds -> animes.id'],
   },
   {
     key: 'estudios',
     fileName: 'estudios',
     tursoDb: 'hikari-entities',
     tursoFolder: '02-entities',
-    description: 'Estúdios de animação e produtoras.',
-    primaryKey: 'id',
+    description: 'Estúdios de animação e produtoras (producers) do Kitsu.',
+    primaryKey: 'id (Kitsu Producer ID)',
     foreignKeys: [],
   },
   {
@@ -664,35 +693,44 @@ export const TURSO_EXPORT_MAP: Array<{
     fileName: 'relacoes',
     tursoDb: 'hikari-entities',
     tursoFolder: '02-entities',
-    description: 'Vínculos relacionais entre animes, personagens, pessoas e estúdios.',
+    description: 'Vínculos relacionais N:N entre animes, personagens, dubladores, equipe técnica e estúdios (IDs Kitsu).',
     primaryKey: 'id',
-    foreignKeys: ['animeId -> animes.id', 'characterId -> personagens.id', 'personId -> pessoas.id', 'studioId -> estudios.id'],
+    foreignKeys: ['mediaId -> animes.id', 'characterId -> personagens.id', 'staffId -> pessoas.id', 'studioId -> estudios.id'],
+  },
+  {
+    key: 'episodios',
+    fileName: 'episodios',
+    tursoDb: 'hikari-episodes',
+    tursoFolder: '03-episodes',
+    description: 'Metadados de episódios derivados do catálogo Kitsu (total, duração e agenda vinculada).',
+    primaryKey: 'id',
+    foreignKeys: ['mediaId -> animes.id'],
   },
   {
     key: 'calendario',
     fileName: 'calendario',
     tursoDb: 'hikari-episodes',
     tursoFolder: '03-episodes',
-    description: 'Calendário de lançamentos fornecido pelo Taizen.',
+    description: 'Calendário de lançamentos fornecido exclusivamente pelo Taizen (vinculado ao Kitsu via idMal quando disponível).',
     primaryKey: 'id',
-    foreignKeys: ['animeId -> animes.id'],
+    foreignKeys: ['mediaId -> animes.id (nullable se sem idMal correspondente)'],
   },
   {
     key: 'episodios-hoje',
     fileName: 'episodios-hoje',
     tursoDb: 'hikari-episodes',
     tursoFolder: '03-episodes',
-    description: 'Episódios programados para hoje fornecidos pelo Taizen.',
+    description: 'Episódios programados para hoje fornecidos exclusivamente pelo Taizen.',
     primaryKey: 'id',
-    foreignKeys: ['animeId -> animes.id'],
+    foreignKeys: ['mediaId -> animes.id (nullable se sem idMal correspondente)'],
   },
   {
     key: 'public-read',
     fileName: 'public-read',
     tursoDb: 'hikari-public-read',
     tursoFolder: '04-public-read',
-    description: 'Projeções denormalizadas para leitura rápida no portal público.',
-    primaryKey: 'id',
+    description: 'Projeções denormalizadas para leitura rápida no portal público (IDs Kitsu).',
+    primaryKey: 'id (Kitsu Anime ID)',
     foreignKeys: ['id -> animes.id'],
   },
 ];

@@ -1,6 +1,6 @@
 {
   "name": "Koma — Portal de Animes & Central de Exportação",
-  "description": "Portal independente de animes com catálogo, personagens, dubladores, estúdios, temporadas, calendário e central de coleta e exportação em JSON, NDJSON e ZIP (AniList + banners Kitsu).",
+  "description": "Portal independente de animes com catálogo, personagens, dubladores, estúdios, temporadas, calendário e central de coleta e exportação em JSON, NDJSON e ZIP (Kitsu + calendário Taizen).",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

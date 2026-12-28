@@ -131,7 +131,7 @@ export function PortalShell({ children }: { children: ReactNode }) {
           <div className="space-y-1">
             <p className="font-display text-base font-semibold text-ink">Koma</p>
             <p className="text-xs text-ink-muted">
-              Portal independente de animes. Dados principais via AniList GraphQL · Banners de detalhes via Kitsu.
+              Portal independente de animes. Catálogo e entidades via Kitsu API · Calendário e episódios de hoje via Taizen.
             </p>
           </div>
           <nav className="flex flex-wrap items-center gap-x-6 gap-y-2 text-xs text-ink-muted">

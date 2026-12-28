@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2026-12-28T00:18:36.152Z",
+  "generatedAt": "2026-12-28T00:44:22.524Z",
   "totals": {
-    "animes": 230,
+    "animes": 210,
     "personagens": 50,
     "pessoas": 95,
     "dubladores": 48,
@@ -10,10 +10,11 @@
     "anime-tags": 0,
     "temporadas": 59,
     "anime-temporadas": 0,
+    "episodios": 210,
     "calendario": 25,
     "episodios-hoje": 0,
     "relacoes": 632,
-    "public-read": 230
+    "public-read": 210
   },
   "featured": [
     {
@@ -38,7 +39,7 @@
       "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx16498-buvcRTBx4NSm.jpg",
       "coverColor": "#f1a143",
       "kitsuBannerLarge": "https://media.kitsu.app/anime/cover_images/7442/large.jpg",
-      "mainStudio": null,
+      "mainStudio": "WIT STUDIO",
       "nextEpisode": null,
       "nextAiringAt": null
     },
@@ -65,7 +66,7 @@
       "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx101922-WBsBl0ClmgYL.jpg",
       "coverColor": "#f1c9ae",
       "kitsuBannerLarge": "https://media.kitsu.app/anime/41370/cover_image/large-3de3cc6d2b33162c928de10aa201e4ba.jpeg",
-      "mainStudio": null,
+      "mainStudio": "ufotable",
       "nextEpisode": null,
       "nextAiringAt": null
     },
@@ -90,7 +91,7 @@
       "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx113415-LHBAeoZDIsnF.jpg",
       "coverColor": "#e45d5d",
       "kitsuBannerLarge": "https://media.kitsu.app/anime/cover_images/42765/large.jpg",
-      "mainStudio": null,
+      "mainStudio": "MAPPA",
       "nextEpisode": null,
       "nextAiringAt": null
     },
@@ -116,7 +117,7 @@
       "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx1535-kUgkcrfOrkUM.jpg",
       "coverColor": null,
       "kitsuBannerLarge": null,
-      "mainStudio": null,
+      "mainStudio": "MADHOUSE",
       "nextEpisode": null,
       "nextAiringAt": null
     },
@@ -141,7 +142,7 @@
       "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx21459-nYh85uj2Fuwr.jpg",
       "coverColor": "#f1d643",
       "kitsuBannerLarge": null,
-      "mainStudio": null,
+      "mainStudio": "bones",
       "nextEpisode": null,
       "nextAiringAt": null
     },
@@ -166,7 +167,7 @@
       "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx11061-y5gsT1hoHuHw.png",
       "coverColor": "#f1d65d",
       "kitsuBannerLarge": null,
-      "mainStudio": null,
+      "mainStudio": "MADHOUSE",
       "nextEpisode": null,
       "nextAiringAt": null
     },
@@ -192,7 +193,7 @@
       "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx21087-B5DHjqZ3kW4b.jpg",
       "coverColor": "#e4ae5d",
       "kitsuBannerLarge": null,
-      "mainStudio": null,
+      "mainStudio": "MADHOUSE",
       "nextEpisode": null,
       "nextAiringAt": null
     },
@@ -219,9 +220,9 @@
       "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx21-ELSYx3yMPcKM.jpg",
       "coverColor": "#e49335",
       "kitsuBannerLarge": null,
-      "mainStudio": null,
-      "nextEpisode": null,
-      "nextAiringAt": null
+      "mainStudio": "Toei Animation",
+      "nextEpisode": 1181,
+      "nextAiringAt": 1806840000
     },
     {
       "id": 20605,
@@ -247,7 +248,7 @@
       "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/b20605-k665mVkSug8D.jpg",
       "coverColor": "#ff6b35",
       "kitsuBannerLarge": null,
-      "mainStudio": null,
+      "mainStudio": "Studio Pierrot",
       "nextEpisode": null,
       "nextAiringAt": null
     },
@@ -273,7 +274,7 @@
       "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx20958-HuFJyr54Mmir.jpg",
       "coverColor": "#e47850",
       "kitsuBannerLarge": null,
-      "mainStudio": null,
+      "mainStudio": "WIT STUDIO",
       "nextEpisode": null,
       "nextAiringAt": null
     },
@@ -299,7 +300,7 @@
       "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx1044-Z3nShiFF7x5p.jpg",
       "coverColor": "#d61a35",
       "kitsuBannerLarge": null,
-      "mainStudio": null,
+      "mainStudio": "Toei Animation",
       "nextEpisode": null,
       "nextAiringAt": null
     },
@@ -324,7 +325,7 @@
       "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/1445.jpg",
       "coverColor": "#e43543",
       "kitsuBannerLarge": null,
-      "mainStudio": null,
+      "mainStudio": "Tatsunoko Production",
       "nextEpisode": null,
       "nextAiringAt": null
     }
@@ -356,7 +357,7 @@
         "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx16498-buvcRTBx4NSm.jpg",
         "coverColor": "#f1a143",
         "kitsuBannerLarge": "https://media.kitsu.app/anime/cover_images/7442/large.jpg",
-        "mainStudio": null,
+        "mainStudio": "WIT STUDIO",
         "nextEpisode": null,
         "nextAiringAt": null
       },
@@ -383,7 +384,7 @@
         "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx101922-WBsBl0ClmgYL.jpg",
         "coverColor": "#f1c9ae",
         "kitsuBannerLarge": "https://media.kitsu.app/anime/41370/cover_image/large-3de3cc6d2b33162c928de10aa201e4ba.jpeg",
-        "mainStudio": null,
+        "mainStudio": "ufotable",
         "nextEpisode": null,
         "nextAiringAt": null
       },
@@ -408,7 +409,7 @@
         "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx113415-LHBAeoZDIsnF.jpg",
         "coverColor": "#e45d5d",
         "kitsuBannerLarge": "https://media.kitsu.app/anime/cover_images/42765/large.jpg",
-        "mainStudio": null,
+        "mainStudio": "MAPPA",
         "nextEpisode": null,
         "nextAiringAt": null
       },
@@ -434,7 +435,7 @@
         "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx1535-kUgkcrfOrkUM.jpg",
         "coverColor": null,
         "kitsuBannerLarge": null,
-        "mainStudio": null,
+        "mainStudio": "MADHOUSE",
         "nextEpisode": null,
         "nextAiringAt": null
       },
@@ -459,7 +460,7 @@
         "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx21459-nYh85uj2Fuwr.jpg",
         "coverColor": "#f1d643",
         "kitsuBannerLarge": null,
-        "mainStudio": null,
+        "mainStudio": "bones",
         "nextEpisode": null,
         "nextAiringAt": null
       },
@@ -484,7 +485,7 @@
         "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx11061-y5gsT1hoHuHw.png",
         "coverColor": "#f1d65d",
         "kitsuBannerLarge": null,
-        "mainStudio": null,
+        "mainStudio": "MADHOUSE",
         "nextEpisode": null,
         "nextAiringAt": null
       },
@@ -510,7 +511,7 @@
         "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx21087-B5DHjqZ3kW4b.jpg",
         "coverColor": "#e4ae5d",
         "kitsuBannerLarge": null,
-        "mainStudio": null,
+        "mainStudio": "MADHOUSE",
         "nextEpisode": null,
         "nextAiringAt": null
       },
@@ -537,9 +538,9 @@
         "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx21-ELSYx3yMPcKM.jpg",
         "coverColor": "#e49335",
         "kitsuBannerLarge": null,
-        "mainStudio": null,
-        "nextEpisode": null,
-        "nextAiringAt": null
+        "mainStudio": "Toei Animation",
+        "nextEpisode": 1181,
+        "nextAiringAt": 1806840000
       },
       {
         "id": 20605,
@@ -565,7 +566,7 @@
         "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/b20605-k665mVkSug8D.jpg",
         "coverColor": "#ff6b35",
         "kitsuBannerLarge": null,
-        "mainStudio": null,
+        "mainStudio": "Studio Pierrot",
         "nextEpisode": null,
         "nextAiringAt": null
       },
@@ -591,7 +592,7 @@
         "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx20958-HuFJyr54Mmir.jpg",
         "coverColor": "#e47850",
         "kitsuBannerLarge": null,
-        "mainStudio": null,
+        "mainStudio": "WIT STUDIO",
         "nextEpisode": null,
         "nextAiringAt": null
       },
@@ -617,7 +618,7 @@
         "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx1044-Z3nShiFF7x5p.jpg",
         "coverColor": "#d61a35",
         "kitsuBannerLarge": null,
-        "mainStudio": null,
+        "mainStudio": "Toei Animation",
         "nextEpisode": null,
         "nextAiringAt": null
       },
@@ -642,7 +643,7 @@
         "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/1445.jpg",
         "coverColor": "#e43543",
         "kitsuBannerLarge": null,
-        "mainStudio": null,
+        "mainStudio": "Tatsunoko Production",
         "nextEpisode": null,
         "nextAiringAt": null
       }
@@ -671,7 +672,7 @@
       "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx11061-y5gsT1hoHuHw.png",
       "coverColor": "#f1d65d",
       "kitsuBannerLarge": null,
-      "mainStudio": null,
+      "mainStudio": "MADHOUSE",
       "nextEpisode": null,
       "nextAiringAt": null
     },
@@ -698,9 +699,9 @@
       "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx21-ELSYx3yMPcKM.jpg",
       "coverColor": "#e49335",
       "kitsuBannerLarge": null,
-      "mainStudio": null,
-      "nextEpisode": null,
-      "nextAiringAt": null
+      "mainStudio": "Toei Animation",
+      "nextEpisode": 1181,
+      "nextAiringAt": 1806840000
     },
     {
       "id": 16498,
@@ -724,7 +725,7 @@
       "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx16498-buvcRTBx4NSm.jpg",
       "coverColor": "#f1a143",
       "kitsuBannerLarge": "https://media.kitsu.app/anime/cover_images/7442/large.jpg",
-      "mainStudio": null,
+      "mainStudio": "WIT STUDIO",
       "nextEpisode": null,
       "nextAiringAt": null
     },
@@ -750,7 +751,7 @@
       "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx20958-HuFJyr54Mmir.jpg",
       "coverColor": "#e47850",
       "kitsuBannerLarge": null,
-      "mainStudio": null,
+      "mainStudio": "WIT STUDIO",
       "nextEpisode": null,
       "nextAiringAt": null
     },
@@ -775,7 +776,7 @@
       "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx113415-LHBAeoZDIsnF.jpg",
       "coverColor": "#e45d5d",
       "kitsuBannerLarge": "https://media.kitsu.app/anime/cover_images/42765/large.jpg",
-      "mainStudio": null,
+      "mainStudio": "MAPPA",
       "nextEpisode": null,
       "nextAiringAt": null
     },
@@ -801,7 +802,7 @@
       "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx1535-kUgkcrfOrkUM.jpg",
       "coverColor": null,
       "kitsuBannerLarge": null,
-      "mainStudio": null,
+      "mainStudio": "MADHOUSE",
       "nextEpisode": null,
       "nextAiringAt": null
     },
@@ -828,7 +829,7 @@
       "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx101922-WBsBl0ClmgYL.jpg",
       "coverColor": "#f1c9ae",
       "kitsuBannerLarge": "https://media.kitsu.app/anime/41370/cover_image/large-3de3cc6d2b33162c928de10aa201e4ba.jpeg",
-      "mainStudio": null,
+      "mainStudio": "ufotable",
       "nextEpisode": null,
       "nextAiringAt": null
     },
@@ -854,7 +855,7 @@
       "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx21087-B5DHjqZ3kW4b.jpg",
       "coverColor": "#e4ae5d",
       "kitsuBannerLarge": null,
-      "mainStudio": null,
+      "mainStudio": "MADHOUSE",
       "nextEpisode": null,
       "nextAiringAt": null
     },
@@ -879,7 +880,7 @@
       "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx21459-nYh85uj2Fuwr.jpg",
       "coverColor": "#f1d643",
       "kitsuBannerLarge": null,
-      "mainStudio": null,
+      "mainStudio": "bones",
       "nextEpisode": null,
       "nextAiringAt": null
     },
@@ -907,7 +908,7 @@
       "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/b20605-k665mVkSug8D.jpg",
       "coverColor": "#ff6b35",
       "kitsuBannerLarge": null,
-      "mainStudio": null,
+      "mainStudio": "Studio Pierrot",
       "nextEpisode": null,
       "nextAiringAt": null
     },
@@ -930,7 +931,7 @@
       "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/b3009-7bHBgwMpl7TL.jpg",
       "coverColor": "#e4bb50",
       "kitsuBannerLarge": null,
-      "mainStudio": null,
+      "mainStudio": "Toei Animation",
       "nextEpisode": null,
       "nextAiringAt": null
     },
@@ -955,12 +956,85 @@
       "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/b5760-0nnYt4GrL1NO.png",
       "coverColor": null,
       "kitsuBannerLarge": null,
-      "mainStudio": null,
+      "mainStudio": "Mushi Production",
       "nextEpisode": null,
       "nextAiringAt": null
     }
   ],
-  "genres": [],
+  "genres": [
+    {
+      "name": "Action",
+      "count": 68
+    },
+    {
+      "name": "Adventure",
+      "count": 60
+    },
+    {
+      "name": "Comedy",
+      "count": 48
+    },
+    {
+      "name": "Fantasy",
+      "count": 40
+    },
+    {
+      "name": "Drama",
+      "count": 29
+    },
+    {
+      "name": "Sci-Fi",
+      "count": 23
+    },
+    {
+      "name": "Supernatural",
+      "count": 21
+    },
+    {
+      "name": "Sports",
+      "count": 12
+    },
+    {
+      "name": "Mystery",
+      "count": 8
+    },
+    {
+      "name": "Slice of Life",
+      "count": 8
+    },
+    {
+      "name": "Horror",
+      "count": 6
+    },
+    {
+      "name": "Mecha",
+      "count": 6
+    },
+    {
+      "name": "Romance",
+      "count": 6
+    },
+    {
+      "name": "Psychological",
+      "count": 5
+    },
+    {
+      "name": "Music",
+      "count": 4
+    },
+    {
+      "name": "Mahou Shoujo",
+      "count": 2
+    },
+    {
+      "name": "Ecchi",
+      "count": 1
+    },
+    {
+      "name": "Thriller",
+      "count": 1
+    }
+  ],
   "animeCards": [
     {
       "id": 16498,
@@ -984,7 +1058,7 @@
       "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx16498-buvcRTBx4NSm.jpg",
       "coverColor": "#f1a143",
       "kitsuBannerLarge": "https://media.kitsu.app/anime/cover_images/7442/large.jpg",
-      "mainStudio": null,
+      "mainStudio": "WIT STUDIO",
       "nextEpisode": null,
       "nextAiringAt": null
     },
@@ -1011,7 +1085,7 @@
       "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx101922-WBsBl0ClmgYL.jpg",
       "coverColor": "#f1c9ae",
       "kitsuBannerLarge": "https://media.kitsu.app/anime/41370/cover_image/large-3de3cc6d2b33162c928de10aa201e4ba.jpeg",
-      "mainStudio": null,
+      "mainStudio": "ufotable",
       "nextEpisode": null,
       "nextAiringAt": null
     },
@@ -1036,7 +1110,7 @@
       "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx113415-LHBAeoZDIsnF.jpg",
       "coverColor": "#e45d5d",
       "kitsuBannerLarge": "https://media.kitsu.app/anime/cover_images/42765/large.jpg",
-      "mainStudio": null,
+      "mainStudio": "MAPPA",
       "nextEpisode": null,
       "nextAiringAt": null
     },
@@ -1062,7 +1136,7 @@
       "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx1535-kUgkcrfOrkUM.jpg",
       "coverColor": null,
       "kitsuBannerLarge": null,
-      "mainStudio": null,
+      "mainStudio": "MADHOUSE",
       "nextEpisode": null,
       "nextAiringAt": null
     },
@@ -1087,7 +1161,7 @@
       "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx21459-nYh85uj2Fuwr.jpg",
       "coverColor": "#f1d643",
       "kitsuBannerLarge": null,
-      "mainStudio": null,
+      "mainStudio": "bones",
       "nextEpisode": null,
       "nextAiringAt": null
     },
@@ -1112,7 +1186,7 @@
       "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx11061-y5gsT1hoHuHw.png",
       "coverColor": "#f1d65d",
       "kitsuBannerLarge": null,
-      "mainStudio": null,
+      "mainStudio": "MADHOUSE",
       "nextEpisode": null,
       "nextAiringAt": null
     },
@@ -1138,7 +1212,7 @@
       "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx21087-B5DHjqZ3kW4b.jpg",
       "coverColor": "#e4ae5d",
       "kitsuBannerLarge": null,
-      "mainStudio": null,
+      "mainStudio": "MADHOUSE",
       "nextEpisode": null,
       "nextAiringAt": null
     },
@@ -1165,9 +1239,9 @@
       "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx21-ELSYx3yMPcKM.jpg",
       "coverColor": "#e49335",
       "kitsuBannerLarge": null,
-      "mainStudio": null,
-      "nextEpisode": null,
-      "nextAiringAt": null
+      "mainStudio": "Toei Animation",
+      "nextEpisode": 1181,
+      "nextAiringAt": 1806840000
     },
     {
       "id": 20605,
@@ -1193,7 +1267,7 @@
       "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/b20605-k665mVkSug8D.jpg",
       "coverColor": "#ff6b35",
       "kitsuBannerLarge": null,
-      "mainStudio": null,
+      "mainStudio": "Studio Pierrot",
       "nextEpisode": null,
       "nextAiringAt": null
     },
@@ -1219,7 +1293,7 @@
       "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx20958-HuFJyr54Mmir.jpg",
       "coverColor": "#e47850",
       "kitsuBannerLarge": null,
-      "mainStudio": null,
+      "mainStudio": "WIT STUDIO",
       "nextEpisode": null,
       "nextAiringAt": null
     },
@@ -1245,7 +1319,7 @@
       "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx1044-Z3nShiFF7x5p.jpg",
       "coverColor": "#d61a35",
       "kitsuBannerLarge": null,
-      "mainStudio": null,
+      "mainStudio": "Toei Animation",
       "nextEpisode": null,
       "nextAiringAt": null
     },
@@ -1270,7 +1344,7 @@
       "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/1445.jpg",
       "coverColor": "#e43543",
       "kitsuBannerLarge": null,
-      "mainStudio": null,
+      "mainStudio": "Tatsunoko Production",
       "nextEpisode": null,
       "nextAiringAt": null
     },
@@ -1296,7 +1370,7 @@
       "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/1497.jpg",
       "coverColor": "#f1935d",
       "kitsuBannerLarge": null,
-      "mainStudio": null,
+      "mainStudio": "Mushi Production",
       "nextEpisode": null,
       "nextAiringAt": null
     },
@@ -1319,7 +1393,7 @@
       "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/1547.jpg",
       "coverColor": "#e4d643",
       "kitsuBannerLarge": null,
-      "mainStudio": null,
+      "mainStudio": "Shin-Ei Animation",
       "nextEpisode": null,
       "nextAiringAt": null
     },
@@ -1343,7 +1417,7 @@
       "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx1550-bhaPXtT9dk2h.png",
       "coverColor": "#f1bb00",
       "kitsuBannerLarge": null,
-      "mainStudio": null,
+      "mainStudio": "Tokyo Movie Shinsha",
       "nextEpisode": null,
       "nextAiringAt": null
     },
@@ -1366,7 +1440,7 @@
       "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/1572-IIMmL0Mpbpop.png",
       "coverColor": "#ffae35",
       "kitsuBannerLarge": null,
-      "mainStudio": null,
+      "mainStudio": "Mushi Production",
       "nextEpisode": null,
       "nextAiringAt": null
     },
@@ -1389,7 +1463,7 @@
       "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/nx1982-XW3AItdy1oRi.jpg",
       "coverColor": null,
       "kitsuBannerLarge": null,
-      "mainStudio": null,
+      "mainStudio": "Mushi Production",
       "nextEpisode": null,
       "nextAiringAt": null
     },
@@ -1412,7 +1486,7 @@
       "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/1984-AxWxVpjQzLBB.png",
       "coverColor": "#784328",
       "kitsuBannerLarge": null,
-      "mainStudio": null,
+      "mainStudio": "Mushi Production",
       "nextEpisode": null,
       "nextAiringAt": null
     },
@@ -1435,7 +1509,7 @@
       "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/1989-Dm1rneWQkXBA.png",
       "coverColor": "#780d0d",
       "kitsuBannerLarge": null,
-      "mainStudio": null,
+      "mainStudio": "Mushi Production",
       "nextEpisode": null,
       "nextAiringAt": null
     },
@@ -1458,7 +1532,7 @@
       "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/2047.jpg",
       "coverColor": null,
       "kitsuBannerLarge": null,
-      "mainStudio": null,
+      "mainStudio": "Mushi Production",
       "nextEpisode": null,
       "nextAiringAt": null
     },
@@ -1483,7 +1557,7 @@
       "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx2279-Ruw2GfDQJI21.jpg",
       "coverColor": "#f19335",
       "kitsuBannerLarge": null,
-      "mainStudio": null,
+      "mainStudio": "Toei Animation",
       "nextEpisode": null,
       "nextAiringAt": null
     },
@@ -1507,9 +1581,9 @@
       "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx2406-nP8NIct9Sci3.jpg",
       "coverColor": "#f1bb43",
       "kitsuBannerLarge": null,
-      "mainStudio": null,
-      "nextEpisode": null,
-      "nextAiringAt": null
+      "mainStudio": "Eiken",
+      "nextEpisode": 2865,
+      "nextAiringAt": 1798968600
     },
     {
       "id": 2565,
@@ -1530,7 +1604,7 @@
       "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx2565-iYIqyanzpcps.jpg",
       "coverColor": "#f1ae43",
       "kitsuBannerLarge": null,
-      "mainStudio": null,
+      "mainStudio": "Mushi Production",
       "nextEpisode": null,
       "nextAiringAt": null
     },
@@ -1555,7 +1629,7 @@
       "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx2686-TuhNXLgXsszW.png",
       "coverColor": null,
       "kitsuBannerLarge": null,
-      "mainStudio": null,
+      "mainStudio": "Eiken",
       "nextEpisode": null,
       "nextAiringAt": null
     },
@@ -1579,7 +1653,7 @@
       "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx2687-pRgP2n5Sc0KI.jpg",
       "coverColor": "#f1c95d",
       "kitsuBannerLarge": null,
-      "mainStudio": null,
+      "mainStudio": "Mushi Production",
       "nextEpisode": null,
       "nextAiringAt": null
     },
@@ -1606,7 +1680,7 @@
       "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/2747.jpg",
       "coverColor": null,
       "kitsuBannerLarge": null,
-      "mainStudio": null,
+      "mainStudio": "Mushi Production",
       "nextEpisode": null,
       "nextAiringAt": null
     },
@@ -1629,7 +1703,7 @@
       "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/b2765-mFlSYnsfVtzR.jpg",
       "coverColor": null,
       "kitsuBannerLarge": null,
-      "mainStudio": null,
+      "mainStudio": "Shouchiku",
       "nextEpisode": null,
       "nextAiringAt": null
     },
@@ -1656,7 +1730,7 @@
       "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/2811.jpg",
       "coverColor": "#f1931a",
       "kitsuBannerLarge": null,
-      "mainStudio": null,
+      "mainStudio": "Toei Animation",
       "nextEpisode": null,
       "nextAiringAt": null
     },
@@ -1681,7 +1755,7 @@
       "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/2833.jpg",
       "coverColor": "#e48635",
       "kitsuBannerLarge": null,
-      "mainStudio": null,
+      "mainStudio": "Toei Animation",
       "nextEpisode": null,
       "nextAiringAt": null
     },
@@ -1705,7 +1779,7 @@
       "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/2892.jpg",
       "coverColor": "#e4935d",
       "kitsuBannerLarge": null,
-      "mainStudio": null,
+      "mainStudio": "Tatsunoko Production",
       "nextEpisode": null,
       "nextAiringAt": null
     },
@@ -1728,7 +1802,7 @@
       "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/b3009-7bHBgwMpl7TL.jpg",
       "coverColor": "#e4bb50",
       "kitsuBannerLarge": null,
-      "mainStudio": null,
+      "mainStudio": "Toei Animation",
       "nextEpisode": null,
       "nextAiringAt": null
     },
@@ -1754,7 +1828,7 @@
       "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/3024-OaPzY6IV9cLl.png",
       "coverColor": "#e48643",
       "kitsuBannerLarge": null,
-      "mainStudio": null,
+      "mainStudio": "Mushi Production",
       "nextEpisode": null,
       "nextAiringAt": null
     },
@@ -1778,7 +1852,7 @@
       "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/b3129-UGzd84iPD5Mx.png",
       "coverColor": "#282878",
       "kitsuBannerLarge": null,
-      "mainStudio": null,
+      "mainStudio": "TBS",
       "nextEpisode": null,
       "nextAiringAt": null
     },
@@ -1802,7 +1876,7 @@
       "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/3285.jpg",
       "coverColor": "#fed650",
       "kitsuBannerLarge": null,
-      "mainStudio": null,
+      "mainStudio": "Toei Animation",
       "nextEpisode": null,
       "nextAiringAt": null
     },
@@ -1826,7 +1900,7 @@
       "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx3356-trl1vv3OYjw5.png",
       "coverColor": "#e4bb28",
       "kitsuBannerLarge": null,
-      "mainStudio": null,
+      "mainStudio": "Toei Animation",
       "nextEpisode": null,
       "nextAiringAt": null
     },
@@ -1870,7 +1944,7 @@
       "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/b3473-d14KckXCNjs6.png",
       "coverColor": null,
       "kitsuBannerLarge": null,
-      "mainStudio": null,
+      "mainStudio": "Mushi Production",
       "nextEpisode": null,
       "nextAiringAt": null
     },
@@ -1940,7 +2014,7 @@
       "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx3905-uu3lXujtSS6M.jpg",
       "coverColor": "#d6501a",
       "kitsuBannerLarge": null,
-      "mainStudio": null,
+      "mainStudio": "Toei Animation",
       "nextEpisode": null,
       "nextAiringAt": null
     },
@@ -2057,7 +2131,7 @@
       "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx4088-WyPwy66PcLtM.jpg",
       "coverColor": null,
       "kitsuBannerLarge": null,
-      "mainStudio": null,
+      "mainStudio": "Mushi Production",
       "nextEpisode": null,
       "nextAiringAt": null
     },
@@ -2285,7 +2359,7 @@
       "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx4439-2jScXnDnAIeQ.jpg",
       "coverColor": "#f1ae43",
       "kitsuBannerLarge": null,
-      "mainStudio": null,
+      "mainStudio": "Tatsunoko Production",
       "nextEpisode": null,
       "nextAiringAt": null
     },
@@ -2332,7 +2406,7 @@
       "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx4481-teZlyolwFmuG.png",
       "coverColor": "#f19335",
       "kitsuBannerLarge": null,
-      "mainStudio": null,
+      "mainStudio": "Toei Animation",
       "nextEpisode": null,
       "nextAiringAt": null
     },
@@ -2357,7 +2431,7 @@
       "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/b4513-CimSIpSc6u3Z.jpg",
       "coverColor": "#f14335",
       "kitsuBannerLarge": null,
-      "mainStudio": null,
+      "mainStudio": "Toei Animation",
       "nextEpisode": null,
       "nextAiringAt": null
     },
@@ -2381,7 +2455,7 @@
       "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx4948-jCgpSVUX3srk.png",
       "coverColor": "#933528",
       "kitsuBannerLarge": null,
-      "mainStudio": null,
+      "mainStudio": "Toei Animation",
       "nextEpisode": null,
       "nextAiringAt": null
     },
@@ -2405,7 +2479,7 @@
       "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx5023-iSXRK58Swz4V.png",
       "coverColor": "#f19343",
       "kitsuBannerLarge": null,
-      "mainStudio": null,
+      "mainStudio": "Eiken",
       "nextEpisode": null,
       "nextAiringAt": null
     },
@@ -2431,7 +2505,7 @@
       "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx5052-fsrQbKbJqNfS.png",
       "coverColor": null,
       "kitsuBannerLarge": null,
-      "mainStudio": null,
+      "mainStudio": "Eiken",
       "nextEpisode": null,
       "nextAiringAt": null
     },
@@ -2454,7 +2528,7 @@
       "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/b5098-QLeMCe13hMKC.jpg",
       "coverColor": "#e46b35",
       "kitsuBannerLarge": null,
-      "mainStudio": null,
+      "mainStudio": "Toei Animation",
       "nextEpisode": null,
       "nextAiringAt": null
     },
@@ -2477,7 +2551,7 @@
       "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx5225-ZTPKnILQxGVJ.jpg",
       "coverColor": "#e44378",
       "kitsuBannerLarge": null,
-      "mainStudio": null,
+      "mainStudio": "Tokyo Movie Shinsha",
       "nextEpisode": null,
       "nextAiringAt": null
     },
@@ -2617,7 +2691,7 @@
       "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/b5662-GvO96VG3zeaO.jpg",
       "coverColor": null,
       "kitsuBannerLarge": null,
-      "mainStudio": null,
+      "mainStudio": "Toei Animation",
       "nextEpisode": null,
       "nextAiringAt": null
     },
@@ -2644,7 +2718,7 @@
       "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/5688.jpg",
       "coverColor": "#d61a1a",
       "kitsuBannerLarge": null,
-      "mainStudio": null,
+      "mainStudio": "Toei Animation",
       "nextEpisode": null,
       "nextAiringAt": null
     },
@@ -2669,7 +2743,7 @@
       "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/b5760-0nnYt4GrL1NO.png",
       "coverColor": null,
       "kitsuBannerLarge": null,
-      "mainStudio": null,
+      "mainStudio": "Mushi Production",
       "nextEpisode": null,
       "nextAiringAt": null
     },
@@ -2809,7 +2883,7 @@
       "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx5834-MOjnHPAqVfPG.png",
       "coverColor": "#d6931a",
       "kitsuBannerLarge": null,
-      "mainStudio": null,
+      "mainStudio": "Tokyo Movie Shinsha",
       "nextEpisode": null,
       "nextAiringAt": null
     },
@@ -3044,7 +3118,7 @@
       "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx5997-MiaOOIfCYak2.png",
       "coverColor": "#d6861a",
       "kitsuBannerLarge": null,
-      "mainStudio": null,
+      "mainStudio": "Toei Animation",
       "nextEpisode": null,
       "nextAiringAt": null
     },
@@ -3067,7 +3141,7 @@
       "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/b6056-zTKPKiBiYsT1.png",
       "coverColor": "#93351a",
       "kitsuBannerLarge": null,
-      "mainStudio": null,
+      "mainStudio": "Eiken",
       "nextEpisode": null,
       "nextAiringAt": null
     },
@@ -3090,7 +3164,7 @@
       "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/6303.jpg",
       "coverColor": "#e47828",
       "kitsuBannerLarge": null,
-      "mainStudio": null,
+      "mainStudio": "Tokyo Movie Shinsha",
       "nextEpisode": null,
       "nextAiringAt": null
     },
@@ -3114,7 +3188,7 @@
       "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/b6431-593RzIYvNvPa.png",
       "coverColor": null,
       "kitsuBannerLarge": null,
-      "mainStudio": null,
+      "mainStudio": "KDDI",
       "nextEpisode": null,
       "nextAiringAt": null
     },
@@ -3138,7 +3212,7 @@
       "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/6448.jpg",
       "coverColor": null,
       "kitsuBannerLarge": null,
-      "mainStudio": null,
+      "mainStudio": "Eiken",
       "nextEpisode": null,
       "nextAiringAt": null
     },
@@ -3162,7 +3236,7 @@
       "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/b6535-N3wje4QfC3qX.jpg",
       "coverColor": "#782843",
       "kitsuBannerLarge": null,
-      "mainStudio": null,
+      "mainStudio": "Kuri Jikken Manga Kobo",
       "nextEpisode": null,
       "nextAiringAt": null
     },
@@ -3206,7 +3280,7 @@
       "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/6769.jpg",
       "coverColor": null,
       "kitsuBannerLarge": null,
-      "mainStudio": null,
+      "mainStudio": "U17",
       "nextEpisode": null,
       "nextAiringAt": null
     },
@@ -3229,7 +3303,7 @@
       "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/6823.jpg",
       "coverColor": null,
       "kitsuBannerLarge": null,
-      "mainStudio": null,
+      "mainStudio": "Dai Nippon Printing",
       "nextEpisode": null,
       "nextAiringAt": null
     },
@@ -3275,7 +3349,7 @@
       "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/6828.jpg",
       "coverColor": null,
       "kitsuBannerLarge": null,
-      "mainStudio": null,
+      "mainStudio": "FLAGSHIP LINE",
       "nextEpisode": null,
       "nextAiringAt": null
     },
@@ -3390,7 +3464,7 @@
       "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/6833.jpg",
       "coverColor": null,
       "kitsuBannerLarge": null,
-      "mainStudio": null,
+      "mainStudio": "We've",
       "nextEpisode": null,
       "nextAiringAt": null
     },
@@ -3413,7 +3487,7 @@
       "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/6834.jpg",
       "coverColor": null,
       "kitsuBannerLarge": null,
-      "mainStudio": null,
+      "mainStudio": "Xing Yi Kai Chen",
       "nextEpisode": null,
       "nextAiringAt": null
     },
@@ -3480,7 +3554,7 @@
       "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/6837.jpg",
       "coverColor": null,
       "kitsuBannerLarge": null,
-      "mainStudio": null,
+      "mainStudio": "Liu Bai Entertainment",
       "nextEpisode": null,
       "nextAiringAt": null
     },
@@ -3503,7 +3577,7 @@
       "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/6838.jpg",
       "coverColor": null,
       "kitsuBannerLarge": null,
-      "mainStudio": null,
+      "mainStudio": "Viz Media",
       "nextEpisode": null,
       "nextAiringAt": null
     },
@@ -3526,7 +3600,7 @@
       "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/6839.jpg",
       "coverColor": null,
       "kitsuBannerLarge": null,
-      "mainStudio": null,
+      "mainStudio": "Fujian Ziyan Animation Technology",
       "nextEpisode": null,
       "nextAiringAt": null
     },
@@ -3570,7 +3644,7 @@
       "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/6841.jpg",
       "coverColor": null,
       "kitsuBannerLarge": null,
-      "mainStudio": null,
+      "mainStudio": "SKY Perfect",
       "nextEpisode": null,
       "nextAiringAt": null
     },
@@ -3593,7 +3667,7 @@
       "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/6842.jpg",
       "coverColor": null,
       "kitsuBannerLarge": null,
-      "mainStudio": null,
+      "mainStudio": "JY Animation",
       "nextEpisode": null,
       "nextAiringAt": null
     },
@@ -3616,7 +3690,7 @@
       "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/6843.jpg",
       "coverColor": null,
       "kitsuBannerLarge": null,
-      "mainStudio": null,
+      "mainStudio": "Kun Animation & Comic",
       "nextEpisode": null,
       "nextAiringAt": null
     },
@@ -3637,7 +3711,7 @@
       "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/b6844-Dd9cnhOqwg8h.jpg",
       "coverColor": null,
       "kitsuBannerLarge": null,
-      "mainStudio": null,
+      "mainStudio": "Green Ooita",
       "nextEpisode": null,
       "nextAiringAt": null
     },
@@ -3822,7 +3896,7 @@
       "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx6855-1kBuuGUefbnD.jpg",
       "coverColor": "#e4ae35",
       "kitsuBannerLarge": null,
-      "mainStudio": null,
+      "mainStudio": "Shanghai Animation Film Studio",
       "nextEpisode": null,
       "nextAiringAt": null
     },
@@ -3892,7 +3966,7 @@
       "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/6950.jpg",
       "coverColor": null,
       "kitsuBannerLarge": null,
-      "mainStudio": null,
+      "mainStudio": "Kuri Jikken Manga Kobo",
       "nextEpisode": null,
       "nextAiringAt": null
     },
@@ -3913,7 +3987,7 @@
       "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/6953.jpg",
       "coverColor": "#937828",
       "kitsuBannerLarge": null,
-      "mainStudio": null,
+      "mainStudio": "Kuri Jikken Manga Kobo",
       "nextEpisode": null,
       "nextAiringAt": null
     },
@@ -3938,7 +4012,7 @@
       "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx6989-YW7d39OwaYgd.png",
       "coverColor": "#e45d6b",
       "kitsuBannerLarge": null,
-      "mainStudio": null,
+      "mainStudio": "Tatsunoko Production",
       "nextEpisode": null,
       "nextAiringAt": null
     },
@@ -3961,7 +4035,7 @@
       "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx6993-9K3SFQJ4bIAZ.png",
       "coverColor": "#e4931a",
       "kitsuBannerLarge": null,
-      "mainStudio": null,
+      "mainStudio": "Toei Animation",
       "nextEpisode": null,
       "nextAiringAt": null
     },
@@ -3984,7 +4058,7 @@
       "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/b6994-UFUeKKd9V7Ib.jpg",
       "coverColor": null,
       "kitsuBannerLarge": null,
-      "mainStudio": null,
+      "mainStudio": "Toei Animation",
       "nextEpisode": null,
       "nextAiringAt": null
     },
@@ -4007,7 +4081,7 @@
       "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/b7020-9DAqHQuuFJ8Y.jpg",
       "coverColor": null,
       "kitsuBannerLarge": null,
-      "mainStudio": null,
+      "mainStudio": "eFrontier",
       "nextEpisode": null,
       "nextAiringAt": null
     },
@@ -4030,7 +4104,7 @@
       "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/b7021-hNQcwszJop0L.jpg",
       "coverColor": null,
       "kitsuBannerLarge": null,
-      "mainStudio": null,
+      "mainStudio": "Kuri Jikken Manga Kobo",
       "nextEpisode": null,
       "nextAiringAt": null
     },
@@ -4053,7 +4127,7 @@
       "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/b7022-YMTsRwsfAFhM.jpg",
       "coverColor": null,
       "kitsuBannerLarge": null,
-      "mainStudio": null,
+      "mainStudio": "Kuri Jikken Manga Kobo",
       "nextEpisode": null,
       "nextAiringAt": null
     },
@@ -4076,7 +4150,7 @@
       "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/7024.jpg",
       "coverColor": null,
       "kitsuBannerLarge": null,
-      "mainStudio": null,
+      "mainStudio": "Kuri Jikken Manga Kobo",
       "nextEpisode": null,
       "nextAiringAt": null
     },
@@ -4122,7 +4196,7 @@
       "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/7029.jpg",
       "coverColor": null,
       "kitsuBannerLarge": null,
-      "mainStudio": null,
+      "mainStudio": "Kuri Jikken Manga Kobo",
       "nextEpisode": null,
       "nextAiringAt": null
     },
@@ -4169,7 +4243,7 @@
       "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/b7031-WAzAHAJ2YGSC.jpg",
       "coverColor": null,
       "kitsuBannerLarge": null,
-      "mainStudio": null,
+      "mainStudio": "Kuri Jikken Manga Kobo",
       "nextEpisode": null,
       "nextAiringAt": null
     },
@@ -4213,7 +4287,7 @@
       "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/7071.jpg",
       "coverColor": null,
       "kitsuBannerLarge": null,
-      "mainStudio": null,
+      "mainStudio": "Nextart",
       "nextEpisode": null,
       "nextAiringAt": null
     },
@@ -4237,7 +4311,7 @@
       "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/7216.jpg",
       "coverColor": "#e44335",
       "kitsuBannerLarge": null,
-      "mainStudio": null,
+      "mainStudio": "MLB",
       "nextEpisode": null,
       "nextAiringAt": null
     },
@@ -4260,7 +4334,7 @@
       "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx7255-lHVmtNY5rvwG.png",
       "coverColor": "#e4ae5d",
       "kitsuBannerLarge": null,
-      "mainStudio": null,
+      "mainStudio": "Konami Digital Entertainment",
       "nextEpisode": null,
       "nextAiringAt": null
     },
@@ -4283,7 +4357,7 @@
       "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/b7259-b1YwmxOR9oSP.jpg",
       "coverColor": null,
       "kitsuBannerLarge": null,
-      "mainStudio": null,
+      "mainStudio": "STARUPCC",
       "nextEpisode": null,
       "nextAiringAt": null
     },
@@ -4308,7 +4382,7 @@
       "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx7290-K6dxB1fvQQvS.png",
       "coverColor": "#e45035",
       "kitsuBannerLarge": null,
-      "mainStudio": null,
+      "mainStudio": "Toei Video",
       "nextEpisode": null,
       "nextAiringAt": null
     },
@@ -4352,7 +4426,7 @@
       "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/7485.jpg",
       "coverColor": "#ff93ae",
       "kitsuBannerLarge": null,
-      "mainStudio": null,
+      "mainStudio": "D&C MEDIA",
       "nextEpisode": null,
       "nextAiringAt": null
     },
@@ -4398,7 +4472,7 @@
       "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/7495.jpg",
       "coverColor": null,
       "kitsuBannerLarge": null,
-      "mainStudio": null,
+      "mainStudio": "Chuangpu Animation Studio",
       "nextEpisode": null,
       "nextAiringAt": null
     },
@@ -4466,7 +4540,7 @@
       "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/n7498-EbpNZcXEpLBB.png",
       "coverColor": null,
       "kitsuBannerLarge": null,
-      "mainStudio": null,
+      "mainStudio": "Shanghai Longcang Cultural Creative Company",
       "nextEpisode": null,
       "nextAiringAt": null
     },
@@ -4554,7 +4628,7 @@
       "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/7526.jpg",
       "coverColor": null,
       "kitsuBannerLarge": null,
-      "mainStudio": null,
+      "mainStudio": "Qrout",
       "nextEpisode": null,
       "nextAiringAt": null
     },
@@ -4577,7 +4651,7 @@
       "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/default.jpg",
       "coverColor": null,
       "kitsuBannerLarge": null,
-      "mainStudio": null,
+      "mainStudio": "TBS Sparkle",
       "nextEpisode": null,
       "nextAiringAt": null
     },
@@ -4600,7 +4674,7 @@
       "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx7528-PvotBkdYqQJE.jpg",
       "coverColor": null,
       "kitsuBannerLarge": null,
-      "mainStudio": null,
+      "mainStudio": "SHINE Partners",
       "nextEpisode": null,
       "nextAiringAt": null
     },
@@ -4623,7 +4697,7 @@
       "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/7529.jpg",
       "coverColor": null,
       "kitsuBannerLarge": null,
-      "mainStudio": null,
+      "mainStudio": "Tokyo Sogensha",
       "nextEpisode": null,
       "nextAiringAt": null
     },
@@ -4646,7 +4720,7 @@
       "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/7530.jpg",
       "coverColor": null,
       "kitsuBannerLarge": null,
-      "mainStudio": null,
+      "mainStudio": "AmiAmi",
       "nextEpisode": null,
       "nextAiringAt": null
     },
@@ -4692,7 +4766,7 @@
       "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/b7532-51xBcQwhFzIu.jpg",
       "coverColor": "#785028",
       "kitsuBannerLarge": null,
-      "mainStudio": null,
+      "mainStudio": "Dreamusic",
       "nextEpisode": null,
       "nextAiringAt": null
     },
@@ -4715,7 +4789,7 @@
       "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx7610-knPFRnDYQmHt.jpg",
       "coverColor": "#e4bb93",
       "kitsuBannerLarge": null,
-      "mainStudio": null,
+      "mainStudio": "Toei Animation",
       "nextEpisode": null,
       "nextAiringAt": null
     },
@@ -4738,7 +4812,7 @@
       "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/b7621-dPVRNvNjzVHR.png",
       "coverColor": null,
       "kitsuBannerLarge": null,
-      "mainStudio": null,
+      "mainStudio": "Gakken",
       "nextEpisode": null,
       "nextAiringAt": null
     },
@@ -4763,7 +4837,7 @@
       "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/7786.jpg",
       "coverColor": "#f1c95d",
       "kitsuBannerLarge": null,
-      "mainStudio": null,
+      "mainStudio": "Toei Animation",
       "nextEpisode": null,
       "nextAiringAt": null
     },
@@ -4787,7 +4861,7 @@
       "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/b8041-TKyTyUXSlP3Z.jpg",
       "coverColor": "#e4505d",
       "kitsuBannerLarge": null,
-      "mainStudio": null,
+      "mainStudio": "Eiken",
       "nextEpisode": null,
       "nextAiringAt": null
     },
@@ -4814,7 +4888,7 @@
       "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/8149.jpg",
       "coverColor": null,
       "kitsuBannerLarge": null,
-      "mainStudio": null,
+      "mainStudio": "Toei Animation",
       "nextEpisode": null,
       "nextAiringAt": null
     },
@@ -4861,7 +4935,7 @@
       "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx8184-23smQgx2Izga.png",
       "coverColor": "#e4505d",
       "kitsuBannerLarge": null,
-      "mainStudio": null,
+      "mainStudio": "Eiken",
       "nextEpisode": null,
       "nextAiringAt": null
     },
@@ -4887,7 +4961,7 @@
       "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx8234-QwZruOPEXm6H.png",
       "coverColor": "#f1930d",
       "kitsuBannerLarge": null,
-      "mainStudio": null,
+      "mainStudio": "Tokyo Movie Shinsha",
       "nextEpisode": null,
       "nextAiringAt": null
     },
@@ -4913,7 +4987,7 @@
       "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx8394-nO1PASsb5Tkj.jpg",
       "coverColor": null,
       "kitsuBannerLarge": null,
-      "mainStudio": null,
+      "mainStudio": "Toei Animation",
       "nextEpisode": null,
       "nextAiringAt": null
     },
@@ -4937,7 +5011,7 @@
       "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/8501.jpg",
       "coverColor": null,
       "kitsuBannerLarge": null,
-      "mainStudio": null,
+      "mainStudio": "P Productions",
       "nextEpisode": null,
       "nextAiringAt": null
     },
@@ -4958,7 +5032,7 @@
       "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/8646.jpg",
       "coverColor": "#f1a100",
       "kitsuBannerLarge": null,
-      "mainStudio": null,
+      "mainStudio": "NHK",
       "nextEpisode": null,
       "nextAiringAt": null
     },
@@ -4981,7 +5055,7 @@
       "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/8661.jpg",
       "coverColor": null,
       "kitsuBannerLarge": null,
-      "mainStudio": null,
+      "mainStudio": "NHK",
       "nextEpisode": null,
       "nextAiringAt": null
     },
@@ -5028,7 +5102,7 @@
       "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/8719.jpg",
       "coverColor": null,
       "kitsuBannerLarge": null,
-      "mainStudio": null,
+      "mainStudio": "NHK",
       "nextEpisode": null,
       "nextAiringAt": null
     },
@@ -5051,7 +5125,7 @@
       "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/8774.jpg",
       "coverColor": null,
       "kitsuBannerLarge": null,
-      "mainStudio": null,
+      "mainStudio": "NHK",
       "nextEpisode": null,
       "nextAiringAt": null
     },
@@ -5076,7 +5150,7 @@
       "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/8879.jpg",
       "coverColor": null,
       "kitsuBannerLarge": null,
-      "mainStudio": null,
+      "mainStudio": "Fuji TV",
       "nextEpisode": null,
       "nextAiringAt": null
     },
@@ -5101,7 +5175,7 @@
       "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/b8897-laBOq9FPIHDp.png",
       "coverColor": "#f15d0d",
       "kitsuBannerLarge": null,
-      "mainStudio": null,
+      "mainStudio": "Tele-Cartoon Japan",
       "nextEpisode": null,
       "nextAiringAt": null
     },
@@ -5126,7 +5200,7 @@
       "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx8899-JL0symtDuS8b.png",
       "coverColor": "#e49335",
       "kitsuBannerLarge": null,
-      "mainStudio": null,
+      "mainStudio": "Tele-Cartoon Japan",
       "nextEpisode": null,
       "nextAiringAt": null
     },
@@ -5151,7 +5225,7 @@
       "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx9228-UvXR069uBSJy.png",
       "coverColor": "#e4a143",
       "kitsuBannerLarge": null,
-      "mainStudio": null,
+      "mainStudio": "Toei Animation",
       "nextEpisode": null,
       "nextAiringAt": null
     },
@@ -5175,7 +5249,7 @@
       "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx9392-aqzQ4hELNv2A.png",
       "coverColor": "#861a35",
       "kitsuBannerLarge": null,
-      "mainStudio": null,
+      "mainStudio": "Toei Animation",
       "nextEpisode": null,
       "nextAiringAt": null
     },
@@ -5200,7 +5274,7 @@
       "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/9438.jpg",
       "coverColor": "#005da1",
       "kitsuBannerLarge": null,
-      "mainStudio": null,
+      "mainStudio": "Toei Animation",
       "nextEpisode": null,
       "nextAiringAt": null
     },
@@ -5249,7 +5323,7 @@
       "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx9613-iJNnBrJqDD26.jpg",
       "coverColor": "#d61a28",
       "kitsuBannerLarge": null,
-      "mainStudio": null,
+      "mainStudio": "Tokyo Movie Shinsha",
       "nextEpisode": null,
       "nextAiringAt": null
     },
@@ -5293,7 +5367,7 @@
       "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/9884-CGiD1zldkPwY.png",
       "coverColor": null,
       "kitsuBannerLarge": null,
-      "mainStudio": null,
+      "mainStudio": "Studio Zero",
       "nextEpisode": null,
       "nextAiringAt": null
     },
@@ -5343,7 +5417,7 @@
       "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx10342-KNADJFNsd8dv.jpg",
       "coverColor": "#e46b35",
       "kitsuBannerLarge": null,
-      "mainStudio": null,
+      "mainStudio": "Mushi Production",
       "nextEpisode": null,
       "nextAiringAt": null
     },
@@ -5553,7 +5627,7 @@
       "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/10813.jpg",
       "coverColor": "#e4c91a",
       "kitsuBannerLarge": null,
-      "mainStudio": null,
+      "mainStudio": "TCJ",
       "nextEpisode": null,
       "nextAiringAt": null
     },
@@ -5577,7 +5651,7 @@
       "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/b11405-mAWvC0V3IfI0.png",
       "coverColor": null,
       "kitsuBannerLarge": null,
-      "mainStudio": null,
+      "mainStudio": "Eiken",
       "nextEpisode": null,
       "nextAiringAt": null
     },
@@ -5648,7 +5722,7 @@
       "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx12139-FuANPjqjLOM4.png",
       "coverColor": "#501a6b",
       "kitsuBannerLarge": null,
-      "mainStudio": null,
+      "mainStudio": "Mushi Production",
       "nextEpisode": null,
       "nextAiringAt": null
     },
@@ -5671,7 +5745,7 @@
       "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/12295.jpg",
       "coverColor": "#f1e4bb",
       "kitsuBannerLarge": null,
-      "mainStudio": null,
+      "mainStudio": "Mushi Production",
       "nextEpisode": null,
       "nextAiringAt": null
     },
@@ -5716,7 +5790,7 @@
       "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/12603.jpg",
       "coverColor": null,
       "kitsuBannerLarge": null,
-      "mainStudio": null,
+      "mainStudio": "Toei Animation",
       "nextEpisode": null,
       "nextAiringAt": null
     },
@@ -5737,7 +5811,7 @@
       "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/12763.jpg",
       "coverColor": "#93350d",
       "kitsuBannerLarge": null,
-      "mainStudio": null,
+      "mainStudio": "P Productions",
       "nextEpisode": null,
       "nextAiringAt": null
     },
@@ -5762,7 +5836,7 @@
       "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx12765-DLC8DPMurdOw.jpg",
       "coverColor": "#e4c9a1",
       "kitsuBannerLarge": null,
-      "mainStudio": null,
+      "mainStudio": "TV Tokyo",
       "nextEpisode": null,
       "nextAiringAt": null
     },
@@ -5786,7 +5860,7 @@
       "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx12767-nrjx6z9FEoPZ.png",
       "coverColor": "#f1e428",
       "kitsuBannerLarge": null,
-      "mainStudio": null,
+      "mainStudio": "Eiken",
       "nextEpisode": null,
       "nextAiringAt": null
     },
@@ -5856,7 +5930,7 @@
       "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/12835.jpg",
       "coverColor": "#f1bb43",
       "kitsuBannerLarge": null,
-      "mainStudio": null,
+      "mainStudio": "Tokyo Movie Shinsha",
       "nextEpisode": null,
       "nextAiringAt": null
     },
@@ -5881,7 +5955,7 @@
       "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/12887.jpg",
       "coverColor": "#e49350",
       "kitsuBannerLarge": null,
-      "mainStudio": null,
+      "mainStudio": "Eiken",
       "nextEpisode": null,
       "nextAiringAt": null
     },
@@ -5906,462 +5980,7 @@
       "coverLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/12895.jpg",
       "coverColor": "#e49343",
       "kitsuBannerLarge": null,
-      "mainStudio": null,
-      "nextEpisode": null,
-      "nextAiringAt": null
-    },
-    {
-      "id": 51292,
-      "idMal": null,
-      "title": "Respawn!!",
-      "titleEnglish": "Respawn!!",
-      "titleNative": "リスポーン!!",
-      "format": "MUSIC",
-      "status": "FINISHED",
-      "season": null,
-      "seasonYear": 2026,
-      "episodes": 1,
-      "averageScore": null,
-      "popularity": 24321,
-      "genres": [
-        "Music"
-      ],
-      "coverLarge": null,
-      "coverColor": null,
-      "kitsuBannerLarge": "https://kitsu-production-media.s3.us-west-002.backblazeb2.com/anime/cover_image/99ebe4c8cadee5b8a08dc6d40bc8457f.png?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=002d6013655cdc00000000003%2F20261228%2Fus-west-002%2Fs3%2Faws4_request&X-Amz-Date=20261228T001835Z&X-Amz-Expires=900&X-Amz-SignedHeaders=host&X-Amz-Signature=004c2221927c8e88c8a4856e3e955ee817445a4ddfd72ae6895e00d1e4ce0ca4",
-      "mainStudio": null,
-      "nextEpisode": null,
-      "nextAiringAt": null
-    },
-    {
-      "id": 46606,
-      "idMal": null,
-      "title": "delete",
-      "titleEnglish": "delete",
-      "titleNative": null,
-      "format": "MOVIE",
-      "status": "NOT_YET_RELEASED",
-      "season": null,
-      "seasonYear": null,
-      "episodes": null,
-      "averageScore": null,
-      "popularity": 24320,
-      "genres": [],
-      "coverLarge": "https://media.kitsu.app/anime/46606/poster_image/large-bda32681f7414d211bbb5a938dd20ce3.jpeg",
-      "coverColor": null,
-      "kitsuBannerLarge": null,
-      "mainStudio": null,
-      "nextEpisode": null,
-      "nextAiringAt": null
-    },
-    {
-      "id": 46262,
-      "idMal": null,
-      "title": "Delete",
-      "titleEnglish": "Delete",
-      "titleNative": null,
-      "format": "OVA",
-      "status": "NOT_YET_RELEASED",
-      "season": null,
-      "seasonYear": null,
-      "episodes": null,
-      "averageScore": null,
-      "popularity": 24319,
-      "genres": [],
-      "coverLarge": "https://media.kitsu.app/anime/46262/poster_image/large-ba6dcdcc8f8277d1c8cb88b2bfbda614.jpeg",
-      "coverColor": null,
-      "kitsuBannerLarge": null,
-      "mainStudio": null,
-      "nextEpisode": null,
-      "nextAiringAt": null
-    },
-    {
-      "id": 51277,
-      "idMal": null,
-      "title": "Three Kingdoms: The Beginning",
-      "titleEnglish": "Three Kingdoms: The Beginning",
-      "titleNative": null,
-      "format": "MOVIE",
-      "status": "FINISHED",
-      "season": null,
-      "seasonYear": 2026,
-      "episodes": 1,
-      "averageScore": null,
-      "popularity": 24318,
-      "genres": [
-        "Action",
-        "Historical"
-      ],
-      "coverLarge": null,
-      "coverColor": null,
-      "kitsuBannerLarge": null,
-      "mainStudio": null,
-      "nextEpisode": null,
-      "nextAiringAt": null
-    },
-    {
-      "id": 51276,
-      "idMal": null,
-      "title": "Ever Night 2",
-      "titleEnglish": "Ever Night 2",
-      "titleNative": null,
-      "format": "ONA",
-      "status": "NOT_YET_RELEASED",
-      "season": null,
-      "seasonYear": 2027,
-      "episodes": null,
-      "averageScore": null,
-      "popularity": 24317,
-      "genres": [
-        "Action",
-        "Martial Arts",
-        "Drama",
-        "Fantasy"
-      ],
-      "coverLarge": null,
-      "coverColor": null,
-      "kitsuBannerLarge": null,
-      "mainStudio": null,
-      "nextEpisode": null,
-      "nextAiringAt": null
-    },
-    {
-      "id": 50215,
-      "idMal": null,
-      "title": "delete",
-      "titleEnglish": "delete",
-      "titleNative": null,
-      "format": "ONA",
-      "status": "NOT_YET_RELEASED",
-      "season": null,
-      "seasonYear": null,
-      "episodes": null,
-      "averageScore": null,
-      "popularity": 24316,
-      "genres": [
-        "Yaoi",
-        "Romance"
-      ],
-      "coverLarge": "https://media.kitsu.app/anime/50215/poster_image/large-d060221d6a597025936faeacaaa1fe08.jpeg",
-      "coverColor": null,
-      "kitsuBannerLarge": null,
-      "mainStudio": null,
-      "nextEpisode": null,
-      "nextAiringAt": null
-    },
-    {
-      "id": 48283,
-      "idMal": null,
-      "title": "Delete",
-      "titleEnglish": "Delete",
-      "titleNative": null,
-      "format": "ONA",
-      "status": "NOT_YET_RELEASED",
-      "season": null,
-      "seasonYear": null,
-      "episodes": null,
-      "averageScore": null,
-      "popularity": 24315,
-      "genres": [],
-      "coverLarge": "https://media.kitsu.app/anime/48283/poster_image/large-cbb5d42c814900ddff0f0ffff26b378e.jpeg",
-      "coverColor": null,
-      "kitsuBannerLarge": "https://media.kitsu.app/anime/48283/cover_image/large-c022ae5d3422dcb104a35ae8e55f1f73.jpeg",
-      "mainStudio": null,
-      "nextEpisode": null,
-      "nextAiringAt": null
-    },
-    {
-      "id": 48039,
-      "idMal": null,
-      "title": "Splendid China - Hunting Treasures 2",
-      "titleEnglish": "Splendid China - Hunting Treasures 2",
-      "titleNative": null,
-      "format": "ONA",
-      "status": "FINISHED",
-      "season": null,
-      "seasonYear": 2014,
-      "episodes": 26,
-      "averageScore": null,
-      "popularity": 24314,
-      "genres": [
-        "Martial Arts",
-        "Adventure",
-        "Fantasy"
-      ],
-      "coverLarge": "https://media.kitsu.app/anime/48039/poster_image/large-d52da50d94ebb9a426bb65950f4ad511.jpeg",
-      "coverColor": null,
-      "kitsuBannerLarge": null,
-      "mainStudio": null,
-      "nextEpisode": null,
-      "nextAiringAt": null
-    },
-    {
-      "id": 45037,
-      "idMal": null,
-      "title": "Delete",
-      "titleEnglish": "Delete",
-      "titleNative": null,
-      "format": "TV",
-      "status": "NOT_YET_RELEASED",
-      "season": null,
-      "seasonYear": null,
-      "episodes": null,
-      "averageScore": null,
-      "popularity": 24313,
-      "genres": [],
-      "coverLarge": "https://media.kitsu.app/anime/poster_images/45037/large.jpg",
-      "coverColor": null,
-      "kitsuBannerLarge": null,
-      "mainStudio": null,
-      "nextEpisode": null,
-      "nextAiringAt": null
-    },
-    {
-      "id": 44439,
-      "idMal": null,
-      "title": "Delete",
-      "titleEnglish": "Delete",
-      "titleNative": null,
-      "format": "TV",
-      "status": "NOT_YET_RELEASED",
-      "season": null,
-      "seasonYear": null,
-      "episodes": null,
-      "averageScore": null,
-      "popularity": 24312,
-      "genres": [],
-      "coverLarge": "https://media.kitsu.app/anime/poster_images/44439/large.jpg",
-      "coverColor": null,
-      "kitsuBannerLarge": null,
-      "mainStudio": null,
-      "nextEpisode": null,
-      "nextAiringAt": null
-    },
-    {
-      "id": 44342,
-      "idMal": null,
-      "title": "delete",
-      "titleEnglish": "delete",
-      "titleNative": null,
-      "format": "TV",
-      "status": "NOT_YET_RELEASED",
-      "season": null,
-      "seasonYear": null,
-      "episodes": null,
-      "averageScore": null,
-      "popularity": 24311,
-      "genres": [],
-      "coverLarge": "https://media.kitsu.app/anime/44342/poster_image/large-7fa3cf9a131469854fd179c317423a79.jpeg",
-      "coverColor": null,
-      "kitsuBannerLarge": null,
-      "mainStudio": null,
-      "nextEpisode": null,
-      "nextAiringAt": null
-    },
-    {
-      "id": 43482,
-      "idMal": null,
-      "title": "Delete",
-      "titleEnglish": "Delete",
-      "titleNative": null,
-      "format": "TV",
-      "status": "NOT_YET_RELEASED",
-      "season": null,
-      "seasonYear": null,
-      "episodes": null,
-      "averageScore": null,
-      "popularity": 24310,
-      "genres": [],
-      "coverLarge": "https://media.kitsu.app/anime/poster_images/43482/large.jpg",
-      "coverColor": null,
-      "kitsuBannerLarge": null,
-      "mainStudio": null,
-      "nextEpisode": null,
-      "nextAiringAt": null
-    },
-    {
-      "id": 42646,
-      "idMal": null,
-      "title": "Delete",
-      "titleEnglish": "Delete",
-      "titleNative": null,
-      "format": "SPECIAL",
-      "status": "NOT_YET_RELEASED",
-      "season": null,
-      "seasonYear": null,
-      "episodes": null,
-      "averageScore": null,
-      "popularity": 24309,
-      "genres": [],
-      "coverLarge": "https://media.kitsu.app/anime/42646/poster_image/large-c6cf17666e5b51369b57245145930c7f.jpeg",
-      "coverColor": null,
-      "kitsuBannerLarge": null,
-      "mainStudio": null,
-      "nextEpisode": null,
-      "nextAiringAt": null
-    },
-    {
-      "id": 12812,
-      "idMal": null,
-      "title": "Delete",
-      "titleEnglish": "Delete",
-      "titleNative": null,
-      "format": "TV",
-      "status": "NOT_YET_RELEASED",
-      "season": null,
-      "seasonYear": null,
-      "episodes": null,
-      "averageScore": null,
-      "popularity": 24308,
-      "genres": [],
-      "coverLarge": "https://media.kitsu.app/anime/12812/poster_image/large-b368ce345bc4bc46518818703aae0efe.jpeg",
-      "coverColor": null,
-      "kitsuBannerLarge": null,
-      "mainStudio": null,
-      "nextEpisode": null,
-      "nextAiringAt": null
-    },
-    {
-      "id": 51275,
-      "idMal": null,
-      "title": "Douluo Dalu III: Longwang Chuanshuo",
-      "titleEnglish": null,
-      "titleNative": null,
-      "format": "ONA",
-      "status": "NOT_YET_RELEASED",
-      "season": null,
-      "seasonYear": null,
-      "episodes": null,
-      "averageScore": null,
-      "popularity": 24307,
-      "genres": [
-        "Martial Arts"
-      ],
-      "coverLarge": null,
-      "coverColor": null,
-      "kitsuBannerLarge": null,
-      "mainStudio": null,
-      "nextEpisode": null,
-      "nextAiringAt": null
-    },
-    {
-      "id": 50088,
-      "idMal": null,
-      "title": "Demon Rush",
-      "titleEnglish": "Demon Rush",
-      "titleNative": null,
-      "format": "ONA",
-      "status": "RELEASING",
-      "season": null,
-      "seasonYear": 2022,
-      "episodes": null,
-      "averageScore": null,
-      "popularity": 24306,
-      "genres": [
-        "Action"
-      ],
-      "coverLarge": "https://media.kitsu.app/anime/50088/poster_image/large-88f99f6548f073d3c32e13f3fda0c0a8.jpeg",
-      "coverColor": null,
-      "kitsuBannerLarge": null,
-      "mainStudio": null,
-      "nextEpisode": null,
-      "nextAiringAt": null
-    },
-    {
-      "id": 50494,
-      "idMal": null,
-      "title": "Nova Hero",
-      "titleEnglish": "Nova Hero",
-      "titleNative": null,
-      "format": "ONA",
-      "status": "NOT_YET_RELEASED",
-      "season": null,
-      "seasonYear": null,
-      "episodes": null,
-      "averageScore": null,
-      "popularity": 24305,
-      "genres": [
-        "Action",
-        "Adventure",
-        "Fantasy"
-      ],
-      "coverLarge": "https://media.kitsu.app/anime/50494/poster_image/large-7386c50da694898adfc47b43b7110f6c.jpeg",
-      "coverColor": null,
-      "kitsuBannerLarge": null,
-      "mainStudio": null,
-      "nextEpisode": null,
-      "nextAiringAt": null
-    },
-    {
-      "id": 47419,
-      "idMal": null,
-      "title": "Delete",
-      "titleEnglish": "Delete",
-      "titleNative": null,
-      "format": "ONA",
-      "status": "NOT_YET_RELEASED",
-      "season": null,
-      "seasonYear": null,
-      "episodes": null,
-      "averageScore": null,
-      "popularity": 24304,
-      "genres": [],
-      "coverLarge": "https://media.kitsu.app/anime/47419/poster_image/large-0d31eab6a2a079a46560750a97f99abf.jpeg",
-      "coverColor": null,
-      "kitsuBannerLarge": null,
-      "mainStudio": null,
-      "nextEpisode": null,
-      "nextAiringAt": null
-    },
-    {
-      "id": 51288,
-      "idMal": null,
-      "title": "Batman Knightfall Part 2: Knightquest",
-      "titleEnglish": "Batman Knightfall Part 2: Knightquest",
-      "titleNative": null,
-      "format": "MOVIE",
-      "status": "FINISHED",
-      "season": null,
-      "seasonYear": 2026,
-      "episodes": 1,
-      "averageScore": null,
-      "popularity": 24303,
-      "genres": [
-        "Anime Influenced",
-        "Action",
-        "Superhero",
-        "Super Power",
-        "Martial Arts"
-      ],
-      "coverLarge": null,
-      "coverColor": null,
-      "kitsuBannerLarge": null,
-      "mainStudio": null,
-      "nextEpisode": null,
-      "nextAiringAt": null
-    },
-    {
-      "id": 51286,
-      "idMal": null,
-      "title": "Maehwa",
-      "titleEnglish": null,
-      "titleNative": null,
-      "format": "ONA",
-      "status": "FINISHED",
-      "season": null,
-      "seasonYear": 2023,
-      "episodes": 1,
-      "averageScore": null,
-      "popularity": 24302,
-      "genres": [
-        "Action",
-        "Fantasy",
-        "Music"
-      ],
-      "coverLarge": null,
-      "coverColor": null,
-      "kitsuBannerLarge": null,
-      "mainStudio": null,
+      "mainStudio": "Eiken",
       "nextEpisode": null,
       "nextAiringAt": null
     }

@@ -43,6 +43,16 @@ interface AdminStatusPayload {
   quality: QualityReport;
   exports: ExportFileDescriptor[];
   lastUpdatedAt: string | null;
+  legacyDataDetected?: boolean;
+  legacySummary?: {
+    legacyAnimes: number;
+    legacyCharacters: number;
+    legacyPeople: number;
+    legacyVoiceActors: number;
+    legacyStudios: number;
+    incompatibleCheckpoints: string[];
+    legacyManifestDetected: boolean;
+  };
 }
 
 export const Route = createFileRoute('/admin')({
@@ -63,19 +73,19 @@ const AUX_SCOPE_ITEMS: Array<{
     scope: 'entities',
     title: 'Personagens, dubladores e equipe (paginação total)',
     description:
-      'Percorre cada anime coletado paginando todas as páginas de personagens e equipe técnica, preservando relações N:N.',
+      'Coleta personagens, pessoas, tags, produtoras e percorre castings e staff de cada anime Kitsu preservando relações N:N e idiomas de voz.',
     usesItems: true,
     defaultLimit: 25,
-    sourceLabel: 'AniList',
+    sourceLabel: 'Kitsu',
   },
   {
     scope: 'calendar',
     title: 'Calendário e episódios de hoje',
     description:
-      'Importa airingSchedules dos próximos 7 dias para preencher o calendário e a página de hoje.',
+      'Importa agendamentos do Taizen (vinculando ao Kitsu via idMal quando disponível) para o calendário e a página de hoje.',
     usesPages: true,
     defaultLimit: 5,
-    sourceLabel: 'AniList',
+    sourceLabel: 'Taizen',
   },
   {
     scope: 'current_season',
@@ -84,22 +94,22 @@ const AUX_SCOPE_ITEMS: Array<{
       'Operação auxiliar da estação atual (não define nem limita o catálogo completo).',
     usesPages: true,
     defaultLimit: 4,
-    sourceLabel: 'AniList',
+    sourceLabel: 'Kitsu',
   },
   {
     scope: 'studios',
     title: 'Estúdios e empresas',
     description:
-      'Amplia a base de estúdios de animação (isAnimationStudio) e produtoras.',
+      'Amplia a base de estúdios de animação (isAnimationStudio) e produtoras via Kitsu.',
     usesPages: true,
     defaultLimit: 5,
-    sourceLabel: 'AniList',
+    sourceLabel: 'Kitsu',
   },
   {
     scope: 'kitsu_banners',
     title: 'Banners horizontais (Kitsu)',
     description:
-      'Uso exclusivo: obtém apenas coverImage para exibir como banner na página de detalhes.',
+      'Obtém coverImage diretamente do catálogo Kitsu para exibir como banner na página de detalhes.',
     usesItems: true,
     defaultLimit: 30,
     sourceLabel: 'Kitsu',
@@ -108,10 +118,10 @@ const AUX_SCOPE_ITEMS: Array<{
     scope: 'refresh',
     title: 'Revalidar registros existentes por ID',
     description:
-      'Reconsulta metadados, notas, status e próximos episódios dos animes já armazenados.',
+      'Reconsulta metadados, notas, status e mapeamentos dos animes Kitsu já armazenados.',
     usesItems: true,
     defaultLimit: 40,
-    sourceLabel: 'AniList',
+    sourceLabel: 'Kitsu',
   },
 ];
 
@@ -133,7 +143,7 @@ function getCompletenessDisplay(status: CompletenessStatus): {
         label: 'Coleta completa em andamento',
         colorClass: 'text-accent',
         description:
-          'Percorrendo partições sequenciais do AniList com checkpoints gravados após cada página.',
+          'Percorrendo páginas sequenciais do Kitsu com checkpoints gravados após cada lote.',
       };
     case 'incomplete_with_errors':
       return {
@@ -147,14 +157,14 @@ function getCompletenessDisplay(status: CompletenessStatus): {
         label: 'Parcial (ainda há páginas ou partições pendentes)',
         colorClass: 'text-status-warn',
         description:
-          'Este cache contém apenas parte do acervo do AniList. Não trate a exportação atual como catálogo completo.',
+          'Este cache contém apenas parte do acervo do Kitsu. Não trate a exportação atual como catálogo completo.',
       };
     default:
       return {
         label: 'Coleta completa ainda não iniciada',
         colorClass: 'text-ink-muted',
         description:
-          'Inicie a coleta completa para percorrer todo o acervo disponível no AniList sem filtros restritivos.',
+          'Inicie a coleta completa para percorrer todo o acervo disponível no Kitsu sem filtros restritivos.',
       };
   }
 }
@@ -325,7 +335,7 @@ function AdminPage() {
             Central de coleta e exportação
           </h1>
           <p className="text-sm text-ink-muted mt-1.5">
-            Operação independente do portal público: colete todo o acervo disponível no AniList com checkpoints, acompanhe pendências reais e exporte para o Turso.
+            Operação independente do portal público: colete todo o acervo disponível no Kitsu com checkpoints, calendário via Taizen, acompanhe pendências reais e exporte para o Turso.
           </p>
         </div>
 
@@ -364,6 +374,14 @@ function AdminPage() {
         </div>
       )}
 
+      {/* Legacy Migration Notice (if non-Kitsu snapshot detected) */}
+      {data.legacyDataDetected && manifest.legacyMigrationNotice && (
+        <div className="flex items-start gap-2.5 px-4 py-3 text-xs text-status-warn bg-surface border border-status-warn/40 rounded-md">
+          <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+          <span>{manifest.legacyMigrationNotice}</span>
+        </div>
+      )}
+
       {/* Honest Completeness Banner */}
       <section className="bg-surface border border-hairline rounded-lg p-5 sm:p-6 space-y-5">
         <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-4">
@@ -371,7 +389,7 @@ function AdminPage() {
             <div className="flex items-center gap-2">
               <Database className="w-4 h-4 text-accent shrink-0" />
               <h2 className="text-lg font-semibold text-ink">
-                Catálogo completo do AniList (sem limites fixos)
+                Catálogo completo do Kitsu (sem limites fixos)
               </h2>
             </div>
             <p className={`text-sm font-semibold ${completenessDisplay.colorClass}`}>
@@ -463,11 +481,11 @@ function AdminPage() {
               onChange={(e) => setIncludeAdult(e.target.checked)}
               className="accent-accent w-4 h-4"
             />
-            <span>Incluir registros adultos (isAdult: true) — cobertura integral do AniList</span>
+            <span>Incluir registros adultos (nsfw: true) — cobertura integral do Kitsu</span>
           </label>
-          {manifest.highestSeenAniListId && (
+          {manifest.highestSeenKitsuId && (
             <span className="font-mono text-ink-subtle tabular-nums">
-              Maior ID visto no AniList: #{manifest.highestSeenAniListId}
+              Maior ID visto no Kitsu: #{manifest.highestSeenKitsuId}
             </span>
           )}
           {manifest.lastSyncedUpdatedAt && (
@@ -584,9 +602,9 @@ function AdminPage() {
               <span className="text-ink">{job.duplicatesMerged}</span>
             </div>
             <div>
-              <span className="text-ink-subtle block">Limite AniList restante</span>
+              <span className="text-ink-subtle block">Limite Kitsu restante</span>
               <span className="text-ink">
-                {data.rateLimit.remaining ?? '—'} / {data.rateLimit.limit ?? 90}
+                {data.rateLimit.remaining ?? '—'} / {data.rateLimit.limit ?? 100}
               </span>
             </div>
           </div>
@@ -805,7 +823,7 @@ function AdminPage() {
                             void startJob(
                               {
                                 scope: item.scope,
-                                perPage: item.scope === 'calendar' ? 50 : 25,
+                                perPage: 20,
                                 maxPages: item.usesPages ? limits[item.scope] : undefined,
                                 maxItems: item.usesItems ? limits[item.scope] : undefined,
                                 season:
@@ -853,7 +871,7 @@ function AdminPage() {
               <p className="text-3xl font-mono font-semibold text-ink tabular-nums">
                 {data.quality.duplicatesDetected}
               </p>
-              <p className="text-xs text-ink-muted">Deduplicado por ID original do AniList</p>
+              <p className="text-xs text-ink-muted">Deduplicado por ID original do Kitsu</p>
             </div>
             <div className="p-5 bg-surface border border-hairline rounded-lg space-y-1.5">
               <p className="text-xs text-ink-subtle">Partições pendentes / falhas</p>
@@ -879,7 +897,7 @@ function AdminPage() {
           <section className="p-5 bg-surface border border-hairline rounded-lg space-y-3">
             <div className="flex items-center gap-2 text-sm font-semibold text-ink">
               <Info className="w-4 h-4 text-accent shrink-0" />
-              <span>Limitações reais da API AniList monitoradas</span>
+              <span>Limitações reais das APIs Kitsu e Taizen monitoradas</span>
             </div>
             <ul className="space-y-2 text-xs text-ink-muted leading-relaxed list-disc pl-5">
               {manifest.apiLimitationsNote.map((note, idx) => (
@@ -948,7 +966,7 @@ function AdminPage() {
           <section className="bg-surface border border-hairline rounded-lg overflow-hidden">
             <div className="px-5 py-4 border-b border-hairline">
               <h3 className="text-base font-semibold text-ink">
-                Campos incompletos em animes (dados reais do AniList/Kitsu)
+                Campos incompletos em animes (dados reais do Kitsu)
               </h3>
             </div>
             <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 divide-y sm:divide-y-0 sm:divide-x divide-hairline text-xs">

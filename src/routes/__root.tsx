@@ -22,7 +22,7 @@ export const Route = createRootRoute({
       {
         property: 'og:description',
         content:
-          'Catálogo independente alimentado pela API AniList com banners do Kitsu e exportação para JSON, NDJSON e ZIP.',
+          'Catálogo independente alimentado pela API Kitsu com calendário Taizen e exportação para JSON, NDJSON e ZIP.',
       },
       { property: 'og:type', content: 'website' },
     ],

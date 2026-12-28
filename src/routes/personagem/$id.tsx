@@ -45,7 +45,7 @@ function CharacterDetailPage() {
             />
           </div>
           <div className="mt-4 text-xs font-mono text-ink-muted flex justify-between py-2 border-b border-hairline tabular-nums">
-            <span>AniList ID</span>
+            <span>Kitsu ID</span>
             <span className="text-ink">{character.id}</span>
           </div>
         </div>
@@ -92,7 +92,7 @@ function CharacterDetailPage() {
             <h2 className="text-lg font-semibold text-ink mb-2">Descrição</h2>
             <p className="text-sm text-ink-muted leading-relaxed whitespace-pre-line">
               {character.descriptionPlain ??
-                'Biografia não disponibilizada pelo AniList para este personagem.'}
+                'Biografia não disponibilizada pelo Kitsu para este personagem.'}
             </p>
           </div>
         </div>

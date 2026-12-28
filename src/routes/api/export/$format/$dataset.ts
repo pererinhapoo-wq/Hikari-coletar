@@ -12,6 +12,7 @@ const ALLOWED_DATASETS = new Set<DatasetKey>([
   'anime-tags',
   'temporadas',
   'anime-temporadas',
+  'episodios',
   'calendario',
   'episodios-hoje',
   'relacoes',

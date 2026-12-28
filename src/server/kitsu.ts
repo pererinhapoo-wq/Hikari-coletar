@@ -349,7 +349,7 @@ export class KitsuClient {
   ): Promise<KitsuPageResult> {
     const safeLimit = clampPageLimit(limit);
     const safeOffset = Math.max(0, Math.floor(offset));
-    let url = `${KITSU_BASE}/anime?page[limit]=${safeLimit}&page[offset]=${safeOffset}&sort=${encodeURIComponent(sort)}&include=categories,productions.company`;
+    let url = `${KITSU_BASE}/anime?page[limit]=${safeLimit}&page[offset]=${safeOffset}&sort=${encodeURIComponent(sort)}&include=categories,productions.company,mappings`;
     if (filterParams) {
       for (const [k, v] of Object.entries(filterParams)) {
         if (v) url += `&filter[${k}]=${encodeURIComponent(v)}`;
@@ -479,11 +479,51 @@ export class KitsuClient {
       error: res.error,
     };
   }
+
+  public async fetchStaffForAnime(
+    animeId: number | string,
+    offset = 0,
+    limit = KITSU_MAX_PAGE_LIMIT,
+    signal?: AbortSignal,
+  ): Promise<{ ok: boolean; staff: any[]; included: any[]; meta: { count: number }; links?: { next?: string }; error?: string }> {
+    const safeLimit = clampPageLimit(limit);
+    const safeOffset = Math.max(0, Math.floor(offset));
+    const url = `${KITSU_BASE}/anime/${encodeURIComponent(String(animeId))}/staff?include=person&page[limit]=${safeLimit}&page[offset]=${safeOffset}`;
+    const res = await this.fetchJsonResult<{ data?: any[]; included?: any[]; meta?: { count: number }; links?: { next?: string } }>(url, signal);
+    return {
+      ok: res.ok,
+      staff: res.data?.data ?? [],
+      included: res.data?.included ?? [],
+      meta: { count: res.data?.meta?.count ?? 0 },
+      links: res.data?.links,
+      error: res.error,
+    };
+  }
+}
+
+function parseKitsuNumericId(rawId: unknown): number {
+  const n = parseInt(String(rawId ?? ''), 10);
+  if (!Number.isFinite(n) || n <= 0) {
+    throw new Error(`ID Kitsu inválido recebido da API: ${String(rawId)}`);
+  }
+  return n;
+}
+
+function inferSeasonFromDate(startDate?: string | null): 'WINTER' | 'SPRING' | 'SUMMER' | 'FALL' | null {
+  if (!startDate) return null;
+  const parts = startDate.split('-');
+  const month = parts[1] ? parseInt(parts[1], 10) : NaN;
+  if (!Number.isFinite(month)) return null;
+  if (month >= 1 && month <= 3) return 'WINTER';
+  if (month >= 4 && month <= 6) return 'SPRING';
+  if (month >= 7 && month <= 9) return 'SUMMER';
+  if (month >= 10 && month <= 12) return 'FALL';
+  return null;
 }
 
 export function normalizeKitsuAnime(raw: any, includedMap?: Map<string, any>): AnimeRecord {
   const attrs = raw.attributes || {};
-  const idNum = parseInt(raw.id, 10) || Math.floor(Math.random() * 1000000);
+  const idNum = parseKitsuNumericId(raw.id);
   const titles = attrs.titles || {};
   const poster = attrs.posterImage || {};
   const cover = attrs.coverImage || {};
@@ -542,10 +582,48 @@ export function normalizeKitsuAnime(raw: any, includedMap?: Map<string, any>): A
     }
   }
 
+  let idMal: number | null = attrs.malId ? parseInt(String(attrs.malId), 10) : null;
+  if ((!idMal || !Number.isFinite(idMal)) && relationships.mappings?.data && includedMap) {
+    for (const mapRef of relationships.mappings.data) {
+      const mapObj =
+        includedMap.get(`${mapRef.type || 'mappings'}-${mapRef.id}`) ||
+        includedMap.get(`mappings-${mapRef.id}`);
+      if (mapObj?.attributes?.externalSite === 'myanimelist/anime' && mapObj.attributes.externalId) {
+        const parsedMal = parseInt(String(mapObj.attributes.externalId), 10);
+        if (Number.isFinite(parsedMal) && parsedMal > 0) {
+          idMal = parsedMal;
+          break;
+        }
+      }
+    }
+  }
+
+  const tags: AnimeTag[] = [];
+  if (relationships.categories?.data && includedMap) {
+    for (const catRef of relationships.categories.data) {
+      const catObj =
+        includedMap.get(`${catRef.type || 'categories'}-${catRef.id}`) ||
+        includedMap.get(`categories-${catRef.id}`);
+      if (catObj?.attributes?.title) {
+        const tagId = parseInt(String(catObj.id), 10);
+        tags.push({
+          id: Number.isFinite(tagId) ? tagId : String(catObj.id),
+          name: catObj.attributes.title,
+          category: 'Kitsu Category',
+          rank: null,
+          isMediaSpoiler: false,
+          isAdult: Boolean(catObj.attributes.nsfw),
+        });
+      }
+    }
+  }
+
+  const hasCover = Boolean(cover.tiny || cover.small || cover.large || cover.original);
+
   return {
     id: idNum,
-    idMal: attrs.malId ? parseInt(attrs.malId, 10) : null,
-    source: 'anilist',
+    idMal: idMal && Number.isFinite(idMal) ? idMal : null,
+    source: 'kitsu',
     siteUrl: `https://kitsu.io/anime/${attrs.slug || raw.id}`,
     title: {
       romaji: attrs.canonicalTitle || titles.en_jp || titles.en || null,
@@ -558,7 +636,7 @@ export function normalizeKitsuAnime(raw: any, includedMap?: Map<string, any>): A
     descriptionPlain: synopsis ? synopsis.replace(/<[^>]*>?/gm, '') : null,
     format: subtypeMap[attrs.subtype] || 'TV',
     status: statusMap[attrs.status] || 'FINISHED',
-    season: attrs.season ? (attrs.season.toUpperCase() as any) : null,
+    season: attrs.season ? (attrs.season.toUpperCase() as any) : inferSeasonFromDate(attrs.startDate),
     seasonYear: attrs.seasonYear || (startDateParts[0] ? parseInt(startDateParts[0], 10) : null),
     episodes: attrs.episodeCount ?? null,
     duration: attrs.episodeLength ?? null,
@@ -574,12 +652,12 @@ export function normalizeKitsuAnime(raw: any, includedMap?: Map<string, any>): A
       day: endDateParts[2] ? parseInt(endDateParts[2], 10) : null,
     },
     countryOfOrigin: 'JP',
-    sourceMaterial: attrs.source || null,
+    sourceMaterial: attrs.showType || attrs.subtype || null,
     isAdult: Boolean(attrs.nsfw),
     isLicensed: true,
     hashtag: null,
     genres,
-    tags: [],
+    tags,
     averageScore: attrs.averageRating ? Math.round(parseFloat(attrs.averageRating) * 10) : null,
     meanScore: null,
     popularity: attrs.popularityRank ?? null,
@@ -591,14 +669,16 @@ export function normalizeKitsuAnime(raw: any, includedMap?: Map<string, any>): A
       medium: poster.medium || poster.small || null,
       color: null,
     },
-    kitsuBanner: {
-      kitsuId: raw.id,
-      tiny: cover.tiny ?? null,
-      small: cover.small ?? null,
-      large: cover.large ?? null,
-      original: cover.original ?? null,
-      matchMethod: 'title_search',
-    },
+    kitsuBanner: hasCover
+      ? {
+          kitsuId: String(raw.id),
+          tiny: cover.tiny ?? null,
+          small: cover.small ?? null,
+          large: cover.large ?? null,
+          original: cover.original ?? null,
+          matchMethod: 'kitsu_direct',
+        }
+      : null,
     trailer: attrs.youtubeVideoId
       ? {
           id: attrs.youtubeVideoId,
@@ -618,15 +698,15 @@ export function normalizeKitsuAnime(raw: any, includedMap?: Map<string, any>): A
 
 export function normalizeKitsuCharacter(raw: any): CharacterRecord {
   const attrs = raw.attributes || {};
-  const idNum = parseInt(raw.id, 10) || Math.floor(Math.random() * 1000000);
+  const idNum = parseKitsuNumericId(raw.id);
   const names = attrs.names || {};
   const img = attrs.image || {};
-  const fullName = attrs.canonicalName || names.en || 'Unknown';
+  const fullName = attrs.canonicalName || names.en || attrs.name || 'Unknown';
   const nameParts = fullName.split(' ');
 
   return {
     id: idNum,
-    source: 'anilist',
+    source: 'kitsu',
     siteUrl: `https://kitsu.io/characters/${attrs.slug || raw.id}`,
     name: {
       first: nameParts[0] || null,
@@ -654,15 +734,15 @@ export function normalizeKitsuCharacter(raw: any): CharacterRecord {
 
 export function normalizeKitsuPerson(raw: any): PersonRecord {
   const attrs = raw.attributes || {};
-  const idNum = parseInt(raw.id, 10) || Math.floor(Math.random() * 1000000);
+  const idNum = parseKitsuNumericId(raw.id);
   const names = attrs.names || {};
   const img = attrs.image || {};
-  const fullName = attrs.canonicalName || names.en || 'Unknown';
+  const fullName = attrs.canonicalName || attrs.name || names.en || 'Unknown';
   const nameParts = fullName.split(' ');
 
   return {
     id: idNum,
-    source: 'anilist',
+    source: 'kitsu',
     siteUrl: `https://kitsu.io/people/${attrs.slug || raw.id}`,
     name: {
       first: nameParts[0] || null,
@@ -672,7 +752,7 @@ export function normalizeKitsuPerson(raw: any): PersonRecord {
       native: names.ja_jp || null,
       alternative: Object.values(names).filter((v): v is string => typeof v === 'string'),
     },
-    languageV2: 'Japanese',
+    languageV2: null,
     image: {
       large: img.original || img.large || null,
       medium: img.medium || img.small || null,
@@ -691,6 +771,34 @@ export function normalizeKitsuPerson(raw: any): PersonRecord {
     isVoiceActor: false,
     mediaIds: [],
     roles: [],
+    collectedAt: new Date().toISOString(),
+  };
+}
+
+export function normalizeKitsuStudio(raw: any, role?: string | null): StudioRecord {
+  const attrs = raw.attributes || {};
+  const idNum = parseKitsuNumericId(raw.id);
+  const isAnim = role ? role.toLowerCase().includes('studio') : true;
+  return {
+    id: idNum,
+    source: 'kitsu',
+    name: attrs.name || `Producer #${idNum}`,
+    isAnimationStudio: isAnim,
+    siteUrl: `https://kitsu.io/producers/${attrs.slug || raw.id}`,
+    favourites: null,
+    mediaIds: [],
+    collectedAt: new Date().toISOString(),
+  };
+}
+
+export function normalizeKitsuTag(raw: any): TagRecord {
+  const attrs = raw.attributes || {};
+  return {
+    id: String(raw.id),
+    source: 'kitsu',
+    name: attrs.title || String(raw.id),
+    slug: attrs.slug || String(raw.id),
+    totalMediaCount: attrs.totalMediaCount ?? 0,
     collectedAt: new Date().toISOString(),
   };
 }

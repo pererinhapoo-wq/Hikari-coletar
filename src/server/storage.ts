@@ -12,6 +12,8 @@ import {
   getDisplayTitle,
 } from '../lib/format';
 import {
+  IDENTITY_PROVIDER,
+  SCHEMA_VERSION,
   TURSO_EXPORT_MAP,
   type AnimeRecord,
   type CatalogPartitionState,
@@ -19,17 +21,15 @@ import {
   type CheckpointState,
   type CollectorJobScope,
   type CollectorJobState,
-  type CompletenessStatus,
   type DatasetKey,
+  type EpisodeBundleRecord,
   type ExportFileDescriptor,
   type FullCatalogManifest,
   type KitsuBannerRecord,
-  type MediaSeason,
   type PersonRecord,
   type PublicReadAnimeCard,
   type PublicReadSnapshot,
   type QualityReport,
-  type QualityIssueSample,
   type StudioRecord,
   type VoiceActorRecord,
 } from '../lib/types';
@@ -55,6 +55,7 @@ const FILE_KEYS: Record<DatasetKey | string, string> = {
   'anime-tags': 'anime-tags.ndjson',
   temporadas: 'temporadas.ndjson',
   'anime-temporadas': 'anime-temporadas.ndjson',
+  episodios: 'episodios.ndjson',
   calendario: 'calendario.ndjson',
   'episodios-hoje': 'episodios-hoje.ndjson',
   relacoes: 'relacoes.ndjson',
@@ -115,13 +116,15 @@ export function buildInitialCatalogPartitions(): CatalogPartitionState[] {
 
 export function createEmptyManifest(includeAdult = true): FullCatalogManifest {
   return {
-    version: 1,
+    version: SCHEMA_VERSION,
+    schemaVersion: SCHEMA_VERSION,
+    identityProvider: IDENTITY_PROVIDER,
     completenessStatus: 'not_started',
     startedAt: null,
     lastRunAt: null,
     completedAt: null,
     includeAdult,
-    highestSeenAniListId: null,
+    highestSeenKitsuId: null,
     lastSyncedUpdatedAt: null,
     totalProcessed: 0,
     totalUniqueCollected: 0,
@@ -131,14 +134,24 @@ export function createEmptyManifest(includeAdult = true): FullCatalogManifest {
     entityProgress: {
       mode: 'idle',
       completedMediaIds: [],
+      completedCastingsMediaIds: [],
+      completedStaffMediaIds: [],
       failedMedia: [],
       currentMediaId: null,
       currentCharPage: 1,
       currentStaffPage: 1,
+      currentTagPage: 1,
+      currentStudioPage: 1,
       lastUpdatedAt: null,
     },
     apiLimitationsNote: KITSU_API_LIMITATIONS,
+    legacyMigrationNotice: null,
   };
+}
+
+export function isCheckpointCompatible(cp?: CheckpointState | null): boolean {
+  if (!cp) return false;
+  return cp.schemaVersion === SCHEMA_VERSION && cp.identityProvider === IDENTITY_PROVIDER;
 }
 
 function parseNdjsonMap<T extends { id: number | string }>(text: string, numericId = false): Map<any, T> {
@@ -223,6 +236,7 @@ class LocalStore {
   public animeTags = new Map<string, any>();
   public temporadas = new Map<string, any>();
   public animeTemporadas = new Map<string, any>();
+  public episodios = new Map<string, EpisodeBundleRecord>();
   public calendario = new Map<string, any>();
   public episodiosHoje = new Map<string, any>();
   public relacoes = new Map<string, any>();
@@ -232,6 +246,24 @@ class LocalStore {
   public fullCatalogManifest: FullCatalogManifest = createEmptyManifest(true);
   public duplicatesDetected = 0;
   public lastUpdatedAt: string | null = null;
+  public legacyDataDetected = false;
+  public legacySummary: {
+    legacyAnimes: number;
+    legacyCharacters: number;
+    legacyPeople: number;
+    legacyVoiceActors: number;
+    legacyStudios: number;
+    incompatibleCheckpoints: string[];
+    legacyManifestDetected: boolean;
+  } = {
+    legacyAnimes: 0,
+    legacyCharacters: 0,
+    legacyPeople: 0,
+    legacyVoiceActors: 0,
+    legacyStudios: 0,
+    incompatibleCheckpoints: [],
+    legacyManifestDetected: false,
+  };
 
   private cachedSnapshot: PublicReadSnapshot | null = null;
   private cachedQuality: QualityReport | null = null;
@@ -258,6 +290,7 @@ class LocalStore {
       animeTagsText,
       temporadasText,
       animeTemporadasText,
+      episodiosText,
       calendarioText,
       episodiosHojeText,
       relacoesText,
@@ -275,6 +308,7 @@ class LocalStore {
       loadFileContent(FILE_KEYS['anime-tags'], path.join(DATA_DIR, 'anime-tags.ndjson')),
       loadFileContent(FILE_KEYS.temporadas, path.join(DATA_DIR, 'temporadas.ndjson')),
       loadFileContent(FILE_KEYS['anime-temporadas'], path.join(DATA_DIR, 'anime-temporadas.ndjson')),
+      loadFileContent(FILE_KEYS.episodios, path.join(DATA_DIR, 'episodios.ndjson')),
       loadFileContent(FILE_KEYS.calendario, path.join(DATA_DIR, 'calendario.ndjson')),
       loadFileContent(FILE_KEYS['episodios-hoje'], path.join(DATA_DIR, 'episodios-hoje.ndjson')),
       loadFileContent(FILE_KEYS.relacoes, path.join(DATA_DIR, 'relacoes.ndjson')),
@@ -293,6 +327,7 @@ class LocalStore {
     this.animeTags = parseNdjsonMap<any>(animeTagsText || '', false);
     this.temporadas = parseNdjsonMap<any>(temporadasText || '', false);
     this.animeTemporadas = parseNdjsonMap<any>(animeTemporadasText || '', false);
+    this.episodios = parseNdjsonMap<EpisodeBundleRecord>(episodiosText || '', false);
     this.calendario = parseNdjsonMap<any>(calendarioText || '', false);
     this.episodiosHoje = parseNdjsonMap<any>(episodiosHojeText || '', false);
     this.relacoes = parseNdjsonMap<any>(relacoesText || '', false);
@@ -332,8 +367,56 @@ class LocalStore {
 
     if (manifestText) {
       try {
-        this.fullCatalogManifest = JSON.parse(manifestText);
+        const rawManifest = JSON.parse(manifestText) as Record<string, any>;
+        const isLegacyManifest =
+          rawManifest.identityProvider !== IDENTITY_PROVIDER ||
+          rawManifest.schemaVersion !== SCHEMA_VERSION ||
+          'highestSeenAniListId' in rawManifest;
+        this.legacySummary.legacyManifestDetected = isLegacyManifest;
+        this.fullCatalogManifest = {
+          ...createEmptyManifest(rawManifest.includeAdult ?? true),
+          ...rawManifest,
+          schemaVersion: rawManifest.schemaVersion ?? rawManifest.version ?? 1,
+          identityProvider: rawManifest.identityProvider,
+          highestSeenKitsuId: rawManifest.highestSeenKitsuId ?? null,
+          entityProgress: {
+            ...createEmptyManifest(true).entityProgress,
+            ...(rawManifest.entityProgress || {}),
+          },
+          apiLimitationsNote: KITSU_API_LIMITATIONS,
+        };
       } catch {}
+    }
+
+    // Detect legacy non-Kitsu records safely WITHOUT deleting any persisted data
+    const countLegacy = (iter: Iterable<any>) => {
+      let c = 0;
+      for (const item of iter) {
+        if (item && item.source !== 'kitsu') c++;
+      }
+      return c;
+    };
+    this.legacySummary.legacyAnimes = countLegacy(this.animes.values());
+    this.legacySummary.legacyCharacters = countLegacy(this.personagens.values());
+    this.legacySummary.legacyPeople = countLegacy(this.pessoas.values());
+    this.legacySummary.legacyVoiceActors = countLegacy(this.dubladores.values());
+    this.legacySummary.legacyStudios = countLegacy(this.estudios.values());
+    this.legacySummary.incompatibleCheckpoints = Object.entries(this.checkpoints)
+      .filter(([, cp]) => !isCheckpointCompatible(cp))
+      .map(([scope]) => scope);
+
+    this.legacyDataDetected =
+      this.legacySummary.legacyAnimes > 0 ||
+      this.legacySummary.legacyCharacters > 0 ||
+      this.legacySummary.legacyPeople > 0 ||
+      this.legacySummary.legacyVoiceActors > 0 ||
+      this.legacySummary.legacyStudios > 0 ||
+      this.legacySummary.incompatibleCheckpoints.length > 0 ||
+      this.legacySummary.legacyManifestDetected;
+
+    if (this.legacyDataDetected) {
+      this.fullCatalogManifest.legacyMigrationNotice =
+        `Dados legados detectados (animes=${this.legacySummary.legacyAnimes}, personagens=${this.legacySummary.legacyCharacters}, pessoas=${this.legacySummary.legacyPeople}, dubladores=${this.legacySummary.legacyVoiceActors}, estudios=${this.legacySummary.legacyStudios}, checkpoints incompatíveis=[${this.legacySummary.incompatibleCheckpoints.join(', ')}]). Nenhum arquivo foi apagado automaticamente; checkpoints incompatíveis não serão retomados em coletas Kitsu.`;
     }
 
     this.loaded = true;
@@ -351,11 +434,22 @@ class LocalStore {
       'anime-tags': this.animeTags.size,
       temporadas: this.temporadas.size,
       'anime-temporadas': this.animeTemporadas.size,
+      episodios: this.episodios.size,
       calendario: this.calendario.size,
       'episodios-hoje': this.episodiosHoje.size,
       relacoes: this.relacoes.size,
       'public-read': this.animes.size,
     };
+  }
+
+  public findAnimeByMalId(idMal: number | null | undefined): AnimeRecord | undefined {
+    if (!idMal || !Number.isFinite(idMal) || idMal <= 0) return undefined;
+    for (const anime of this.animes.values()) {
+      if (anime.source === 'kitsu' && anime.idMal === idMal) {
+        return anime;
+      }
+    }
+    return undefined;
   }
 
   private mergeRecordPreservingExisting<T extends Record<string, any>>(existing: T, incoming: T): T {
@@ -424,7 +518,7 @@ class LocalStore {
     return true;
   }
 
-  public upsertTag(incoming: { id: string | number; name: string; slug: string; totalMediaCount: number; collectedAt: string }): boolean {
+  public upsertTag(incoming: { id: string | number; source?: 'kitsu'; name: string; slug: string; totalMediaCount: number; collectedAt: string }): boolean {
     const key = String(incoming.id);
     const existing = this.tags.get(key);
     if (existing) {
@@ -435,31 +529,161 @@ class LocalStore {
     return true;
   }
 
+  public upsertVoiceActor(incoming: VoiceActorRecord): boolean {
+    const existing = this.dubladores.get(incoming.id);
+    if (existing) {
+      const mergedLangs = Array.from(new Set([...(existing.languages || []), ...(incoming.languages || [])]));
+      const mergedChars = Array.from(new Set([...(existing.characterIds || []), ...(incoming.characterIds || [])]));
+      const mergedMedia = Array.from(new Set([...(existing.mediaIds || []), ...(incoming.mediaIds || [])]));
+      this.dubladores.set(incoming.id, {
+        ...this.mergeRecordPreservingExisting(existing, incoming),
+        languages: mergedLangs,
+        languageV2: existing.languageV2 || incoming.languageV2 || mergedLangs[0] || null,
+        characterIds: mergedChars,
+        mediaIds: mergedMedia,
+      });
+      return false;
+    }
+    this.dubladores.set(incoming.id, incoming);
+    return true;
+  }
+
+  public upsertEpisodeBundle(incoming: EpisodeBundleRecord): boolean {
+    const existing = this.episodios.get(incoming.id);
+    if (existing) {
+      const mergedSchedules = Array.from(
+        new Set([...(existing.airingScheduleIds || []), ...(incoming.airingScheduleIds || [])]),
+      );
+      this.episodios.set(incoming.id, {
+        ...this.mergeRecordPreservingExisting(existing, incoming),
+        airingScheduleIds: mergedSchedules,
+      });
+      return false;
+    }
+    this.episodios.set(incoming.id, incoming);
+    return true;
+  }
+
   public rebuildDerivedCachesInMemory(): void {
     const nowIso = new Date().toISOString();
     const totals = this.getTotals();
 
-    const animeCards: PublicReadAnimeCard[] = Array.from(this.animes.values()).map((a) => ({
-      id: a.id,
-      idMal: a.idMal,
-      title: getDisplayTitle(a.title),
-      titleEnglish: a.title.english,
-      titleNative: a.title.native,
-      format: a.format,
-      status: a.status,
-      season: a.season,
-      seasonYear: a.seasonYear,
-      episodes: a.episodes,
-      averageScore: a.averageScore,
-      popularity: a.popularity,
-      genres: a.genres,
-      coverLarge: a.coverImage.large || a.coverImage.medium,
-      coverColor: a.coverImage.color,
-      kitsuBannerLarge: a.kitsuBanner?.large || a.kitsuBanner?.original || null,
-      mainStudio: null,
-      nextEpisode: null,
-      nextAiringAt: null,
-    }));
+    const genreCounts = new Map<string, number>();
+    let missingDescription = 0;
+    let missingIdMal = 0;
+    let missingCover = 0;
+    let missingKitsuBanner = 0;
+    let missingEpisodes = 0;
+    let missingGenres = 0;
+    let missingScore = 0;
+    let withBanner = 0;
+
+    const missingDescriptionSamples: Array<{ id: number; label: string; issue: string }> = [];
+    const missingIdMalSamples: Array<{ id: number; label: string; issue: string }> = [];
+    const missingKitsuBannerSamples: Array<{ id: number; label: string; issue: string }> = [];
+
+    for (const a of this.animes.values()) {
+      const label = getDisplayTitle(a.title);
+      if (!a.descriptionPlain) {
+        missingDescription++;
+        if (missingDescriptionSamples.length < 15) missingDescriptionSamples.push({ id: a.id, label, issue: 'Sinopse ausente' });
+      }
+      if (!a.idMal) {
+        missingIdMal++;
+        if (missingIdMalSamples.length < 15) missingIdMalSamples.push({ id: a.id, label, issue: 'Sem idMal mapeado no Kitsu' });
+      }
+      if (!a.coverImage.large && !a.coverImage.medium && !a.coverImage.extraLarge) {
+        missingCover++;
+      }
+      const hasBanner = Boolean(a.kitsuBanner?.original || a.kitsuBanner?.large || a.kitsuBanner?.small);
+      if (hasBanner) {
+        withBanner++;
+      } else {
+        missingKitsuBanner++;
+        if (missingKitsuBannerSamples.length < 15) missingKitsuBannerSamples.push({ id: a.id, label, issue: 'Banner Kitsu indisponível' });
+      }
+      if (a.episodes === null || a.episodes === undefined) missingEpisodes++;
+      if (!a.genres || a.genres.length === 0) missingGenres++;
+      if (a.averageScore === null || a.averageScore === undefined) missingScore++;
+      for (const g of a.genres || []) {
+        genreCounts.set(g, (genreCounts.get(g) ?? 0) + 1);
+      }
+    }
+
+    const genres = Array.from(genreCounts.entries())
+      .map(([name, count]) => ({ name, count }))
+      .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+
+    let relationsMissingMedia = 0;
+    let relationsMissingCharacter = 0;
+    let relationsMissingPerson = 0;
+    let relationsMissingStudio = 0;
+    for (const rel of this.relacoes.values()) {
+      if (rel.mediaId !== null && rel.mediaId !== undefined && !this.animes.has(Number(rel.mediaId))) {
+        relationsMissingMedia++;
+      }
+      if (rel.characterId !== null && rel.characterId !== undefined && !this.personagens.has(Number(rel.characterId))) {
+        relationsMissingCharacter++;
+      }
+      if (rel.staffId !== null && rel.staffId !== undefined && !this.pessoas.has(Number(rel.staffId))) {
+        relationsMissingPerson++;
+      }
+      if (rel.studioId !== null && rel.studioId !== undefined && !this.estudios.has(Number(rel.studioId))) {
+        relationsMissingStudio++;
+      }
+    }
+
+    let animeTagsMissingMedia = 0;
+    let animeTagsMissingTag = 0;
+    for (const at of this.animeTags.values()) {
+      if (!this.animes.has(Number(at.animeId))) animeTagsMissingMedia++;
+      if (!this.tags.has(String(at.tagId))) animeTagsMissingTag++;
+    }
+
+    let calendarMissingMedia = 0;
+    let calendarUnmatched = 0;
+    for (const cal of this.calendario.values()) {
+      if (cal.mediaId === null || cal.mediaId === undefined) {
+        calendarUnmatched++;
+      } else if (!this.animes.has(Number(cal.mediaId))) {
+        calendarMissingMedia++;
+      }
+    }
+
+    const completedEntitiesSet = new Set([
+      ...(this.fullCatalogManifest.entityProgress.completedCastingsMediaIds || []),
+      ...(this.fullCatalogManifest.entityProgress.completedMediaIds || []),
+    ]);
+    let animesPendingEntities = 0;
+    for (const id of this.animes.keys()) {
+      if (!completedEntitiesSet.has(id)) animesPendingEntities++;
+    }
+
+    const animeCards: PublicReadAnimeCard[] = Array.from(this.animes.values()).map((a) => {
+      const mainStudioId = a.mainStudioIds?.[0] ?? a.studioIds?.[0];
+      const mainStudio = mainStudioId ? (this.estudios.get(mainStudioId)?.name ?? null) : null;
+      return {
+        id: a.id,
+        idMal: a.idMal,
+        title: getDisplayTitle(a.title),
+        titleEnglish: a.title.english,
+        titleNative: a.title.native,
+        format: a.format,
+        status: a.status,
+        season: a.season,
+        seasonYear: a.seasonYear,
+        episodes: a.episodes,
+        averageScore: a.averageScore,
+        popularity: a.popularity,
+        genres: a.genres,
+        coverLarge: a.coverImage.large || a.coverImage.medium,
+        coverColor: a.coverImage.color,
+        kitsuBannerLarge: a.kitsuBanner?.large || a.kitsuBanner?.original || null,
+        mainStudio,
+        nextEpisode: a.nextAiringEpisode?.episode ?? null,
+        nextAiringAt: a.nextAiringEpisode?.airingAt ?? null,
+      };
+    });
 
     const currentSeasonMeta = getCurrentAnimeSeason();
     const currentSeasonItems = animeCards.filter(
@@ -478,9 +702,15 @@ class LocalStore {
       },
       todaySchedule: Array.from(this.episodiosHoje.values()),
       topRated: [...animeCards].sort((a, b) => (b.averageScore ?? 0) - (a.averageScore ?? 0)).slice(0, 12),
-      genres: [],
+      genres,
       animeCards,
     };
+
+    const partitions = this.fullCatalogManifest.partitions || [];
+    const partitionsCompleted = partitions.filter((p) => p.status === 'completed').length;
+    const partitionsFailed = partitions.filter((p) => p.status === 'error').length;
+    const partitionsPending = partitions.filter((p) => p.status === 'pending' || p.status === 'partial' || p.status === 'running').length;
+    const partitionsSubdivided = partitions.filter((p) => p.status === 'subdivided').length;
 
     this.cachedQuality = {
       generatedAt: nowIso,
@@ -488,41 +718,47 @@ class LocalStore {
       completenessStatus: this.fullCatalogManifest.completenessStatus,
       duplicatesDetected: this.duplicatesDetected,
       catalogCoverage: {
-        partitionsTotal: 1,
-        partitionsCompleted: this.animes.size > 0 ? 1 : 0,
-        partitionsSubdivided: 0,
-        partitionsPending: 0,
-        partitionsFailed: 0,
-        totalProcessedIncludingRevisits: this.animes.size,
+        partitionsTotal: Math.max(partitions.length, 1),
+        partitionsCompleted: partitions.length > 0 ? partitionsCompleted : (this.fullCatalogManifest.completenessStatus === 'complete' ? 1 : 0),
+        partitionsSubdivided,
+        partitionsPending,
+        partitionsFailed,
+        totalProcessedIncludingRevisits: Math.max(this.fullCatalogManifest.totalProcessed, this.animes.size),
         totalUniqueAnimes: this.animes.size,
-        animesPendingEntities: 0,
-        animesFailedEntities: 0,
-        animesPendingKitsuBanner: 0,
-        lastSyncedUpdatedAt: null,
+        animesPendingEntities,
+        animesFailedEntities: this.fullCatalogManifest.entityProgress.failedMedia.length,
+        animesPendingKitsuBanner: missingKitsuBanner,
+        lastSyncedUpdatedAt: this.fullCatalogManifest.lastSyncedUpdatedAt,
       },
       incompleteAnimes: {
-        missingDescription: 0,
-        missingIdMal: 0,
-        missingCover: 0,
-        missingKitsuBanner: 0,
-        missingEpisodes: 0,
-        missingGenres: 0,
-        missingScore: 0,
+        missingDescription,
+        missingIdMal,
+        missingCover,
+        missingKitsuBanner,
+        missingEpisodes,
+        missingGenres,
+        missingScore,
       },
       kitsuCoverage: {
         checked: this.animes.size,
         matched: this.animes.size,
-        withBanner: this.animes.size,
-        missing: 0,
+        withBanner,
+        missing: missingKitsuBanner,
       },
       orphanChecks: {
-        relationsMissingMedia: 0,
-        calendarMissingMedia: 0,
+        relationsMissingMedia,
+        relationsMissingCharacter,
+        relationsMissingPerson,
+        relationsMissingStudio,
+        animeTagsMissingMedia,
+        animeTagsMissingTag,
+        calendarMissingMedia,
+        calendarUnmatched,
       },
       samples: {
-        missingDescription: [],
-        missingIdMal: [],
-        missingKitsuBanner: [],
+        missingDescription: missingDescriptionSamples,
+        missingIdMal: missingIdMalSamples,
+        missingKitsuBanner: missingKitsuBannerSamples,
       },
     };
   }
@@ -589,6 +825,9 @@ class LocalStore {
         case 'anime-temporadas':
           content = Array.from(this.animeTemporadas.values()).map(i => JSON.stringify(i)).join('\n') + (this.animeTemporadas.size > 0 ? '\n' : '');
           break;
+        case 'episodios':
+          content = Array.from(this.episodios.values()).map(i => JSON.stringify(i)).join('\n') + (this.episodios.size > 0 ? '\n' : '');
+          break;
         case 'calendario':
           content = Array.from(this.calendario.values()).map(i => JSON.stringify(i)).join('\n') + (this.calendario.size > 0 ? '\n' : '');
           break;
@@ -622,6 +861,7 @@ class LocalStore {
     this.animeTags.clear();
     this.temporadas.clear();
     this.animeTemporadas.clear();
+    this.episodios.clear();
     this.calendario.clear();
     this.episodiosHoje.clear();
     this.relacoes.clear();
@@ -631,6 +871,16 @@ class LocalStore {
     this.fullCatalogManifest = createEmptyManifest(true);
     this.duplicatesDetected = 0;
     this.lastUpdatedAt = null;
+    this.legacyDataDetected = false;
+    this.legacySummary = {
+      legacyAnimes: 0,
+      legacyCharacters: 0,
+      legacyPeople: 0,
+      legacyVoiceActors: 0,
+      legacyStudios: 0,
+      incompatibleCheckpoints: [],
+      legacyManifestDetected: false,
+    };
 
     const store = getBlobStore();
     if (store) {

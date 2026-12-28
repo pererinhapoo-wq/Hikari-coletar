@@ -1,11 +1,12 @@
 {
   "version": 1,
+  "schemaVersion": 1,
   "completenessStatus": "partial",
   "startedAt": "2026-12-27T22:53:16.478Z",
   "lastRunAt": "2026-12-27T22:53:16.478Z",
   "completedAt": null,
   "includeAdult": true,
-  "highestSeenAniListId": 221686,
+  "highestSeenKitsuId": null,
   "lastSyncedUpdatedAt": 1798408932,
   "totalProcessed": 200,
   "totalUniqueCollected": 210,
@@ -2556,16 +2557,21 @@
   "entityProgress": {
     "mode": "idle",
     "completedMediaIds": [],
+    "completedCastingsMediaIds": [],
+    "completedStaffMediaIds": [],
     "failedMedia": [],
     "currentMediaId": null,
     "currentCharPage": 1,
     "currentStaffPage": 1,
+    "currentTagPage": 1,
+    "currentStudioPage": 1,
     "lastUpdatedAt": null
   },
   "apiLimitationsNote": [
-    "AniList impõe limite rígido de profundidade de paginação de 5.000 itens por consulta (máx. 100 páginas x 50 itens). A coleta completa contorna isso particionando por período, status, formato e isAdult com subdivisão automática.",
-    "O campo pageInfo.total retorna o valor fixo 5000 em consultas amplas; o total real só é conhecido ao esgotar todas as partições com hasNextPage = false.",
-    "A API pública não expõe filtros id_greater ou updatedAt_greater. A atualização incremental percorre sort: [UPDATED_AT_DESC] até atingir registros já sincronizados.",
-    "O rate limit dinâmico da API pública pode reduzir para ~30 req/min em períodos de carga; o coletor ajusta o espaçamento e usa backoff exponencial automaticamente."
-  ]
+    "Kitsu API possui paginação por offset/limit, permitindo varredura completa do catálogo sem limite rígido de profundidade.",
+    "O Taizen fornece agendamentos e calendário de lançamentos via GraphQL (taizen.moe/api/graphql) em janelas de até 31 dias.",
+    "A coleta completa preserva todos os identificadores, tags, categorias, temporadas, personagens, dubladores e estúdios."
+  ],
+  "legacyMigrationNotice": "Dados legados detectados (animes=210, personagens=50, pessoas=95, dubladores=48, estudios=95, checkpoints incompatíveis=[catalog, kitsu_banners, calendar, entities, full_catalog]). Nenhum arquivo foi apagado automaticamente; checkpoints incompatíveis não serão retomados em coletas Kitsu.",
+  "highestSeenAniListId": 221686
 }

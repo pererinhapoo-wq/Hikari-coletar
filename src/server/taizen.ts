@@ -17,6 +17,7 @@ export interface TaizenScheduleItem {
   };
   anime: {
     id: string | number;
+    idMal?: number | null;
     title: {
       romaji?: string | null;
       english?: string | null;
@@ -42,6 +43,7 @@ export class TaizenClient {
             }
             anime {
               id
+              idMal
               title {
                 romaji
                 english
