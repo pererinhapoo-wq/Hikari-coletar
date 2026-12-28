@@ -5,7 +5,7 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import readline from 'node:readline';
+import { getStore } from '@netlify/blobs';
 import {
   formatSeasonPt,
   getCurrentAnimeSeason,
@@ -35,29 +35,50 @@ import {
 } from '../lib/types';
 
 export const DATA_DIR = path.resolve(process.cwd(), 'data');
+export const TMP_DIR = path.resolve(process.cwd(), 'tmp');
 
-const FILE_PATHS: Record<DatasetKey, string> = {
-  animes: path.join(DATA_DIR, 'animes.ndjson'),
-  personagens: path.join(DATA_DIR, 'personagens.ndjson'),
-  pessoas: path.join(DATA_DIR, 'pessoas.ndjson'),
-  dubladores: path.join(DATA_DIR, 'dubladores.ndjson'),
-  estudios: path.join(DATA_DIR, 'estudios.ndjson'),
-  tags: path.join(DATA_DIR, 'tags.ndjson'),
-  'anime-tags': path.join(DATA_DIR, 'anime-tags.ndjson'),
-  temporadas: path.join(DATA_DIR, 'temporadas.ndjson'),
-  'anime-temporadas': path.join(DATA_DIR, 'anime-temporadas.ndjson'),
-  calendario: path.join(DATA_DIR, 'calendario.ndjson'),
-  'episodios-hoje': path.join(DATA_DIR, 'episodios-hoje.ndjson'),
-  relacoes: path.join(DATA_DIR, 'relacoes.ndjson'),
-  'public-read': path.join(DATA_DIR, 'public-read.ndjson'),
+function ensureTmpDir(): void {
+  try {
+    if (!fs.existsSync(TMP_DIR)) {
+      fs.mkdirSync(TMP_DIR, { recursive: true });
+    }
+  } catch {}
+}
+
+const FILE_KEYS: Record<DatasetKey | string, string> = {
+  animes: 'animes.ndjson',
+  personagens: 'personagens.ndjson',
+  pessoas: 'pessoas.ndjson',
+  dubladores: 'dubladores.ndjson',
+  estudios: 'estudios.ndjson',
+  tags: 'tags.ndjson',
+  'anime-tags': 'anime-tags.ndjson',
+  temporadas: 'temporadas.ndjson',
+  'anime-temporadas': 'anime-temporadas.ndjson',
+  calendario: 'calendario.ndjson',
+  'episodios-hoje': 'episodios-hoje.ndjson',
+  relacoes: 'relacoes.ndjson',
+  'public-read': 'public-read.ndjson',
+  'kitsu-banners': 'kitsu-banners.json',
+  checkpoints: 'checkpoints.json',
+  'job-state': 'job-state.json',
+  'quality-report': 'quality-report.json',
+  'public-read-snapshot': 'public-read-snapshot.json',
+  'full-catalog-manifest': 'full-catalog-manifest.json',
 };
 
-const KITSU_CACHE_PATH = path.join(DATA_DIR, 'kitsu-banners.json');
-const CHECKPOINTS_PATH = path.join(DATA_DIR, 'checkpoints.json');
-const JOB_HISTORY_PATH = path.join(DATA_DIR, 'job-state.json');
-const QUALITY_PATH = path.join(DATA_DIR, 'quality-report.json');
-const PUBLIC_SNAPSHOT_PATH = path.join(DATA_DIR, 'public-read-snapshot.json');
-const FULL_CATALOG_MANIFEST_PATH = path.join(DATA_DIR, 'full-catalog-manifest.json');
+function getBlobStore() {
+  try {
+    return getStore({ name: 'koma-catalog', consistency: 'strong' });
+  } catch {
+    return null;
+  }
+}
+
+export function getDatasetFilePath(key: DatasetKey): string {
+  ensureTmpDir();
+  return path.join(TMP_DIR, `${key}.ndjson`);
+}
 
 export const KITSU_API_LIMITATIONS = [
   'Kitsu API possui paginação por offset/limit, permitindo varredura completa do catálogo sem limite rígido de profundidade.',
@@ -117,66 +138,73 @@ export function createEmptyManifest(includeAdult = true): FullCatalogManifest {
   };
 }
 
-export function getDatasetFilePath(key: DatasetKey): string {
-  return FILE_PATHS[key];
-}
-
-function ensureDataDir(): void {
-  if (!fs.existsSync(DATA_DIR)) {
-    fs.mkdirSync(DATA_DIR, { recursive: true });
-  }
-}
-
-async function atomicWriteFile(filePath: string, content: string): Promise<void> {
-  ensureDataDir();
-  const tmpPath = `${filePath}.${process.pid}.${Date.now()}.tmp`;
-  await fs.promises.writeFile(tmpPath, content, 'utf8');
-  await fs.promises.rename(tmpPath, filePath);
-}
-
-async function writeNdjsonAtomically<T>(
-  filePath: string,
-  items: Iterable<T>,
-): Promise<void> {
-  ensureDataDir();
-  const tmpPath = `${filePath}.${process.pid}.${Date.now()}.tmp`;
-  const stream = fs.createWriteStream(tmpPath, { encoding: 'utf8' });
-
-  await new Promise<void>((resolve, reject) => {
-    stream.on('error', reject);
-    stream.on('finish', resolve);
-    for (const item of items) {
-      stream.write(`${JSON.stringify(item)}\n`);
-    }
-    stream.end();
-  });
-
-  await fs.promises.rename(tmpPath, filePath);
-}
-
-async function readNdjsonMap<T extends { id: number | string }>(
-  filePath: string,
-): Promise<Map<string, T>> {
-  const map = new Map<string, T>();
-  if (!fs.existsSync(filePath)) return map;
-
-  const stream = fs.createReadStream(filePath, { encoding: 'utf8' });
-  const rl = readline.createInterface({ input: stream, crlfDelay: Infinity });
-
-  for await (const line of rl) {
+function parseNdjsonMap<T extends { id: number | string }>(text: string, numericId = false): Map<any, T> {
+  const map = new Map<any, T>();
+  if (!text) return map;
+  const lines = text.split('\n');
+  for (const line of lines) {
     const trimmed = line.trim();
     if (!trimmed) continue;
     try {
       const parsed = JSON.parse(trimmed) as T;
       if (parsed && parsed.id !== undefined && parsed.id !== null) {
-        map.set(String(parsed.id), parsed);
+        const key = numericId ? Number(parsed.id) : String(parsed.id);
+        map.set(key, parsed);
       }
-    } catch {
-      // Ignore corrupted trailing lines
+    } catch {}
+  }
+  return map;
+}
+
+async function loadFileContent(blobKey: string, seedPath: string): Promise<string | null> {
+  const store = getBlobStore();
+  if (store) {
+    try {
+      const val = await store.get(blobKey, { type: 'text' });
+      if (val !== null && val !== undefined) {
+        return val;
+      }
+    } catch (err) {
+      console.warn(`[Netlify Blobs] Warning reading ${blobKey}:`, err);
     }
   }
 
-  return map;
+  // Fallback to seed / local data dir
+  if (fs.existsSync(seedPath)) {
+    try {
+      return await fs.promises.readFile(seedPath, 'utf8');
+    } catch {
+      return null;
+    }
+  }
+
+  return null;
+}
+
+async function saveFileContent(blobKey: string, content: string, localCachePath?: string): Promise<void> {
+  const store = getBlobStore();
+  if (store) {
+    try {
+      await store.set(blobKey, content);
+    } catch (err) {
+      console.error(`[Netlify Blobs] Error writing ${blobKey}:`, err);
+    }
+  }
+
+  if (localCachePath) {
+    try {
+      ensureTmpDir();
+      const dir = path.dirname(localCachePath);
+      if (!fs.existsSync(dir)) {
+        fs.mkdirSync(dir, { recursive: true });
+      }
+      const tmpPath = `${localCachePath}.${process.pid}.${Date.now()}.tmp`;
+      await fs.promises.writeFile(tmpPath, content, 'utf8');
+      await fs.promises.rename(tmpPath, localCachePath);
+    } catch (err) {
+      // Ignore EROFS (read-only file system in production /var/task/data)
+    }
+  }
 }
 
 class LocalStore {
@@ -217,69 +245,77 @@ class LocalStore {
   }
 
   private async loadAll(): Promise<void> {
-    ensureDataDir();
-
     const [
-      animesRaw,
-      personagensRaw,
-      pessoasRaw,
-      dubladoresRaw,
-      estudiosRaw,
-      tagsRaw,
-      animeTagsRaw,
-      temporadasRaw,
-      animeTemporadasRaw,
-      calendarioRaw,
-      episodiosHojeRaw,
-      relacoesRaw,
+      animesText,
+      personagensText,
+      pessoasText,
+      dubladoresText,
+      estudiosText,
+      tagsText,
+      animeTagsText,
+      temporadasText,
+      animeTemporadasText,
+      calendarioText,
+      episodiosHojeText,
+      relacoesText,
+      checkpointsText,
+      jobStateText,
+      manifestText,
+      bannersText,
     ] = await Promise.all([
-      readNdjsonMap<AnimeRecord>(FILE_PATHS.animes),
-      readNdjsonMap<CharacterRecord>(FILE_PATHS.personagens),
-      readNdjsonMap<PersonRecord>(FILE_PATHS.pessoas),
-      readNdjsonMap<VoiceActorRecord>(FILE_PATHS.dubladores),
-      readNdjsonMap<StudioRecord>(FILE_PATHS.estudios),
-      readNdjsonMap<any>(FILE_PATHS.tags),
-      readNdjsonMap<any>(FILE_PATHS['anime-tags']),
-      readNdjsonMap<any>(FILE_PATHS.temporadas),
-      readNdjsonMap<any>(FILE_PATHS['anime-temporadas']),
-      readNdjsonMap<any>(FILE_PATHS.calendario),
-      readNdjsonMap<any>(FILE_PATHS['episodios-hoje']),
-      readNdjsonMap<any>(FILE_PATHS.relacoes),
+      loadFileContent(FILE_KEYS.animes, path.join(DATA_DIR, 'animes.ndjson')),
+      loadFileContent(FILE_KEYS.personagens, path.join(DATA_DIR, 'personagens.ndjson')),
+      loadFileContent(FILE_KEYS.pessoas, path.join(DATA_DIR, 'pessoas.ndjson')),
+      loadFileContent(FILE_KEYS.dubladores, path.join(DATA_DIR, 'dubladores.ndjson')),
+      loadFileContent(FILE_KEYS.estudios, path.join(DATA_DIR, 'estudios.ndjson')),
+      loadFileContent(FILE_KEYS.tags, path.join(DATA_DIR, 'tags.ndjson')),
+      loadFileContent(FILE_KEYS['anime-tags'], path.join(DATA_DIR, 'anime-tags.ndjson')),
+      loadFileContent(FILE_KEYS.temporadas, path.join(DATA_DIR, 'temporadas.ndjson')),
+      loadFileContent(FILE_KEYS['anime-temporadas'], path.join(DATA_DIR, 'anime-temporadas.ndjson')),
+      loadFileContent(FILE_KEYS.calendario, path.join(DATA_DIR, 'calendario.ndjson')),
+      loadFileContent(FILE_KEYS['episodios-hoje'], path.join(DATA_DIR, 'episodios-hoje.ndjson')),
+      loadFileContent(FILE_KEYS.relacoes, path.join(DATA_DIR, 'relacoes.ndjson')),
+      loadFileContent(FILE_KEYS.checkpoints, path.join(DATA_DIR, 'checkpoints.json')),
+      loadFileContent(FILE_KEYS['job-state'], path.join(DATA_DIR, 'job-state.json')),
+      loadFileContent(FILE_KEYS['full-catalog-manifest'], path.join(DATA_DIR, 'full-catalog-manifest.json')),
+      loadFileContent(FILE_KEYS['kitsu-banners'], path.join(DATA_DIR, 'kitsu-banners.json')),
     ]);
 
-    this.animes.clear();
-    for (const v of animesRaw.values()) this.animes.set(v.id, v);
-    this.personagens.clear();
-    for (const v of personagensRaw.values()) this.personagens.set(v.id, v);
-    this.pessoas.clear();
-    for (const v of pessoasRaw.values()) this.pessoas.set(v.id, v);
-    this.dubladores.clear();
-    for (const v of dubladoresRaw.values()) this.dubladores.set(v.id, v);
-    this.estudios.clear();
-    for (const v of estudiosRaw.values()) this.estudios.set(v.id, v);
-    this.tags = tagsRaw;
-    this.animeTags = animeTagsRaw;
-    this.temporadas = temporadasRaw;
-    this.animeTemporadas = animeTemporadasRaw;
-    this.calendario = calendarioRaw;
-    this.episodiosHoje = episodiosHojeRaw;
-    this.relacoes = relacoesRaw;
+    this.animes = parseNdjsonMap<AnimeRecord>(animesText || '', true) as Map<number, AnimeRecord>;
+    this.personagens = parseNdjsonMap<CharacterRecord>(personagensText || '', true) as Map<number, CharacterRecord>;
+    this.pessoas = parseNdjsonMap<PersonRecord>(pessoasText || '', true) as Map<number, PersonRecord>;
+    this.dubladores = parseNdjsonMap<VoiceActorRecord>(dubladoresText || '', true) as Map<number, VoiceActorRecord>;
+    this.estudios = parseNdjsonMap<StudioRecord>(estudiosText || '', true) as Map<number, StudioRecord>;
+    this.tags = parseNdjsonMap<any>(tagsText || '', false);
+    this.animeTags = parseNdjsonMap<any>(animeTagsText || '', false);
+    this.temporadas = parseNdjsonMap<any>(temporadasText || '', false);
+    this.animeTemporadas = parseNdjsonMap<any>(animeTemporadasText || '', false);
+    this.calendario = parseNdjsonMap<any>(calendarioText || '', false);
+    this.episodiosHoje = parseNdjsonMap<any>(episodiosHojeText || '', false);
+    this.relacoes = parseNdjsonMap<any>(relacoesText || '', false);
 
-    if (fs.existsSync(CHECKPOINTS_PATH)) {
+    if (bannersText) {
       try {
-        this.checkpoints = JSON.parse(
-          await fs.promises.readFile(CHECKPOINTS_PATH, 'utf8'),
-        ) as Partial<Record<CollectorJobScope, CheckpointState>>;
+        const parsedBanners = JSON.parse(bannersText);
+        if (Array.isArray(parsedBanners)) {
+          this.kitsuBanners = new Map(parsedBanners);
+        } else if (typeof parsedBanners === 'object') {
+          this.kitsuBanners = new Map(Object.entries(parsedBanners).map(([k, v]) => [Number(k), v as KitsuBannerRecord]));
+        }
+      } catch {}
+    }
+
+    if (checkpointsText) {
+      try {
+        this.checkpoints = JSON.parse(checkpointsText) as Partial<Record<CollectorJobScope, CheckpointState>>;
       } catch {
         this.checkpoints = {};
       }
     }
 
-    if (fs.existsSync(JOB_HISTORY_PATH)) {
+    if (jobStateText) {
       try {
-        const parsed = JSON.parse(
-          await fs.promises.readFile(JOB_HISTORY_PATH, 'utf8'),
-        ) as { job: CollectorJobState | null; duplicatesDetected?: number; lastUpdatedAt?: string | null };
+        const parsed = JSON.parse(jobStateText) as { job: CollectorJobState | null; duplicatesDetected?: number; lastUpdatedAt?: string | null };
         this.lastJobState = parsed.job ?? null;
         if (this.lastJobState && this.lastJobState.status === 'running') {
           this.lastJobState.status = 'paused';
@@ -289,6 +325,12 @@ class LocalStore {
       } catch {
         this.lastJobState = null;
       }
+    }
+
+    if (manifestText) {
+      try {
+        this.fullCatalogManifest = JSON.parse(manifestText);
+      } catch {}
     }
 
     this.loaded = true;
@@ -433,7 +475,7 @@ class LocalStore {
       recordCount: totals[entry.key] ?? 0,
       sizeBytesNdjson: (() => {
         try {
-          const fp = FILE_PATHS[entry.key];
+          const fp = getDatasetFilePath(entry.key);
           return fs.existsSync(fp) ? fs.statSync(fp).size : 0;
         } catch {
           return 0;
@@ -443,56 +485,61 @@ class LocalStore {
   }
 
   public async persistDatasets(keys?: DatasetKey[]): Promise<void> {
-    ensureDataDir();
-    const targets = keys ?? (Object.keys(FILE_PATHS) as DatasetKey[]);
-    const promises: Promise<void>[] = [];
+    const targets = keys ?? (Object.keys(FILE_KEYS).filter(k => k in TURSO_EXPORT_MAP || k === 'public-read') as DatasetKey[]);
 
     for (const key of targets) {
-      const fp = FILE_PATHS[key];
+      const blobKey = FILE_KEYS[key] || `${key}.ndjson`;
+      const tmpPath = getDatasetFilePath(key);
+      let content = '';
+
       switch (key) {
         case 'animes':
-          promises.push(writeNdjsonAtomically(fp, this.animes.values()));
+          content = Array.from(this.animes.values()).map(i => JSON.stringify(i)).join('\n') + (this.animes.size > 0 ? '\n' : '');
           break;
         case 'personagens':
-          promises.push(writeNdjsonAtomically(fp, this.personagens.values()));
+          content = Array.from(this.personagens.values()).map(i => JSON.stringify(i)).join('\n') + (this.personagens.size > 0 ? '\n' : '');
           break;
         case 'pessoas':
-          promises.push(writeNdjsonAtomically(fp, this.pessoas.values()));
+          content = Array.from(this.pessoas.values()).map(i => JSON.stringify(i)).join('\n') + (this.pessoas.size > 0 ? '\n' : '');
           break;
         case 'dubladores':
-          promises.push(writeNdjsonAtomically(fp, this.dubladores.values()));
+          content = Array.from(this.dubladores.values()).map(i => JSON.stringify(i)).join('\n') + (this.dubladores.size > 0 ? '\n' : '');
           break;
         case 'estudios':
-          promises.push(writeNdjsonAtomically(fp, this.estudios.values()));
+          content = Array.from(this.estudios.values()).map(i => JSON.stringify(i)).join('\n') + (this.estudios.size > 0 ? '\n' : '');
           break;
         case 'tags':
-          promises.push(writeNdjsonAtomically(fp, this.tags.values()));
+          content = Array.from(this.tags.values()).map(i => JSON.stringify(i)).join('\n') + (this.tags.size > 0 ? '\n' : '');
           break;
         case 'anime-tags':
-          promises.push(writeNdjsonAtomically(fp, this.animeTags.values()));
+          content = Array.from(this.animeTags.values()).map(i => JSON.stringify(i)).join('\n') + (this.animeTags.size > 0 ? '\n' : '');
           break;
         case 'temporadas':
-          promises.push(writeNdjsonAtomically(fp, this.temporadas.values()));
+          content = Array.from(this.temporadas.values()).map(i => JSON.stringify(i)).join('\n') + (this.temporadas.size > 0 ? '\n' : '');
           break;
         case 'anime-temporadas':
-          promises.push(writeNdjsonAtomically(fp, this.animeTemporadas.values()));
+          content = Array.from(this.animeTemporadas.values()).map(i => JSON.stringify(i)).join('\n') + (this.animeTemporadas.size > 0 ? '\n' : '');
           break;
         case 'calendario':
-          promises.push(writeNdjsonAtomically(fp, this.calendario.values()));
+          content = Array.from(this.calendario.values()).map(i => JSON.stringify(i)).join('\n') + (this.calendario.size > 0 ? '\n' : '');
           break;
         case 'episodios-hoje':
-          promises.push(writeNdjsonAtomically(fp, this.episodiosHoje.values()));
+          content = Array.from(this.episodiosHoje.values()).map(i => JSON.stringify(i)).join('\n') + (this.episodiosHoje.size > 0 ? '\n' : '');
           break;
         case 'relacoes':
-          promises.push(writeNdjsonAtomically(fp, this.relacoes.values()));
+          content = Array.from(this.relacoes.values()).map(i => JSON.stringify(i)).join('\n') + (this.relacoes.size > 0 ? '\n' : '');
           break;
         case 'public-read':
-          promises.push(atomicWriteFile(fp, JSON.stringify(this.getPublicSnapshot(), null, 2)));
+          content = JSON.stringify(this.getPublicSnapshot(), null, 2);
           break;
       }
+
+      await saveFileContent(blobKey, content, tmpPath);
     }
 
-    await Promise.all(promises);
+    await saveFileContent('kitsu-banners.json', JSON.stringify(Array.from(this.kitsuBanners.entries())), path.join(TMP_DIR, 'kitsu-banners.json'));
+    await saveFileContent('full-catalog-manifest.json', JSON.stringify(this.fullCatalogManifest, null, 2), path.join(TMP_DIR, 'full-catalog-manifest.json'));
+
     this.rebuildDerivedCachesInMemory();
   }
 
@@ -516,28 +563,34 @@ class LocalStore {
     this.duplicatesDetected = 0;
     this.lastUpdatedAt = null;
 
-    for (const fp of Object.values(FILE_PATHS)) {
-      if (fs.existsSync(fp)) {
-        try { await fs.promises.unlink(fp); } catch {}
+    const store = getBlobStore();
+    if (store) {
+      for (const blobKey of Object.values(FILE_KEYS)) {
+        try {
+          await store.delete(blobKey);
+        } catch {}
       }
     }
-    if (fs.existsSync(CHECKPOINTS_PATH)) {
-      try { await fs.promises.unlink(CHECKPOINTS_PATH); } catch {}
-    }
-    if (fs.existsSync(JOB_HISTORY_PATH)) {
-      try { await fs.promises.unlink(JOB_HISTORY_PATH); } catch {}
-    }
+
     this.rebuildDerivedCachesInMemory();
   }
+
   public async persistCheckpointsAndJob(job: CollectorJobState | null): Promise<void> {
     if (job) {
       this.checkpoints[job.scope] = job.checkpoint;
       this.lastJobState = job;
     }
-    await atomicWriteFile(
-      CHECKPOINTS_PATH,
-      JSON.stringify(this.checkpoints, null, 2),
-    );
+    const checkpointsContent = JSON.stringify(this.checkpoints, null, 2);
+    const jobStateContent = JSON.stringify({
+      job: this.lastJobState,
+      duplicatesDetected: this.duplicatesDetected,
+      lastUpdatedAt: new Date().toISOString(),
+    }, null, 2);
+
+    await Promise.all([
+      saveFileContent('checkpoints.json', checkpointsContent, path.join(TMP_DIR, 'checkpoints.json')),
+      saveFileContent('job-state.json', jobStateContent, path.join(TMP_DIR, 'job-state.json')),
+    ]);
   }
 }
 

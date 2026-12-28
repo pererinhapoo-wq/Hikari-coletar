@@ -1,3 +1,8 @@
+/**
+ * @license
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
 import fs from 'node:fs';
 import { PassThrough } from 'node:stream';
 import readline from 'node:readline';
@@ -30,22 +35,18 @@ function nodeStreamToWebReadable(nodeStream: NodeJS.ReadableStream): ReadableStr
 }
 
 /**
- * Streams NDJSON directly from disk with constant memory footprint.
+ * Streams NDJSON directly from disk/blobs with constant memory footprint.
  */
 export async function createNdjsonResponse(key: DatasetKey): Promise<Response> {
   await localStore.ensureLoaded();
+  await localStore.persistDatasets([key]);
   const filePath = getDatasetFilePath(key);
   const fileName = `${key}.ndjson`;
 
   if (!fs.existsSync(filePath)) {
-    return new Response('', {
-      status: 200,
-      headers: {
-        'Content-Type': 'application/x-ndjson; charset=utf-8',
-        'Content-Disposition': `attachment; filename="${fileName}"`,
-        'Cache-Control': 'no-store',
-      },
-    });
+    try {
+      fs.writeFileSync(filePath, '', 'utf8');
+    } catch {}
   }
 
   const stream = fs.createReadStream(filePath);
@@ -95,6 +96,7 @@ function createJsonArrayPassThrough(filePath: string): PassThrough {
 
 export async function createJsonResponse(key: DatasetKey): Promise<Response> {
   await localStore.ensureLoaded();
+  await localStore.persistDatasets([key]);
   const filePath = getDatasetFilePath(key);
   const fileName = `${key}.json`;
 
@@ -203,6 +205,7 @@ Consulte \`manifest.json\` para contagens exatas, chaves estrangeiras e auditori
  */
 export async function createTursoZipResponse(): Promise<Response> {
   await localStore.ensureLoaded();
+  await localStore.persistDatasets();
   const stamp = new Date().toISOString().slice(0, 10);
   const fileName = `koma-turso-export-${stamp}.zip`;
 

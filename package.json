@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@google/genai": "^2.4.0",
+    "@netlify/blobs": "^11.1.15",
     "@tailwindcss/vite": "^4.3.3",
     "@tanstack/react-router": "^1.172.1",
     "@tanstack/react-start": "^1.170.3",
