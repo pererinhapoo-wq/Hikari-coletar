@@ -68,6 +68,9 @@ const FILE_KEYS: Record<DatasetKey | string, string> = {
 };
 
 function getBlobStore() {
+  if (!process.env.NETLIFY && !process.env.NETLIFY_LOCAL && !process.env.NETLIFY_SITE_ID && !process.env.NETLIFY_API_TOKEN) {
+    return null;
+  }
   try {
     return getStore({ name: 'koma-catalog', consistency: 'strong' });
   } catch {
