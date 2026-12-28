@@ -86,7 +86,7 @@ class CollectorManager {
       scope: opts.scope,
       currentPage: 1,
       lastPage: null,
-      perPage: 20,
+      perPage: 50,
       maxPages: opts.maxPages ?? null,
       processedItems: 0,
       failedPages: [],
@@ -114,7 +114,7 @@ class CollectorManager {
       rateLimitRemaining: this.kitsu.lastRateLimit.remaining,
       rateLimitResetAt: this.kitsu.lastRateLimit.resetAt,
       lastError: null,
-      message: `Iniciando coleta (${opts.scope})...`,
+      message: `Iniciando coleta otimizada (${opts.scope})...`,
       isCompleteResult: false,
       pendingSummary: null,
       checkpoint,
@@ -145,7 +145,6 @@ class CollectorManager {
       } else if (job.scope === 'entities') {
         await this.runEntitiesCollection(job, signal);
       } else {
-        // General catalog sync
         await this.runCatalogCollection(job, signal);
       }
 
@@ -169,7 +168,7 @@ class CollectorManager {
 
   private async runCatalogCollection(job: CollectorJobState, signal: AbortSignal): Promise<void> {
     let page = job.checkpoint.currentPage;
-    const limit = 20;
+    const limit = 50;
     let hasMore = true;
 
     while (hasMore && !this.pauseRequested && !this.cancelRequested) {
@@ -183,22 +182,30 @@ class CollectorManager {
         break;
       }
 
+      const includedMap = new Map<string, any>();
+      for (const inc of res.included) {
+        includedMap.set(`${inc.type}-${inc.id}`, inc);
+      }
+
       for (const raw of items) {
-        const anime = normalizeKitsuAnime(raw);
+        const anime = normalizeKitsuAnime(raw, includedMap);
         localStore.upsertAnime(anime);
 
-        // Also fetch banner for anime
-        const banner = await this.kitsu.fetchBannerForAnime(anime, signal);
-        localStore.kitsuBanners.set(anime.id, banner);
-        if (banner.coverImage) {
-          anime.kitsuBanner = {
-            kitsuId: banner.kitsuId,
-            tiny: banner.coverImage.tiny,
-            small: banner.coverImage.small,
-            large: banner.coverImage.large,
-            original: banner.coverImage.original,
-            matchMethod: banner.matchMethod,
-          };
+        if (raw.attributes?.coverImage) {
+          localStore.kitsuBanners.set(anime.id, {
+            anilistId: anime.id,
+            idMal: anime.idMal,
+            kitsuId: raw.id,
+            slug: raw.attributes?.slug ?? null,
+            matchMethod: 'title_search',
+            coverImage: {
+              tiny: raw.attributes.coverImage.tiny ?? null,
+              small: raw.attributes.coverImage.small ?? null,
+              large: raw.attributes.coverImage.large ?? null,
+              original: raw.attributes.coverImage.original ?? null,
+            },
+            checkedAt: new Date().toISOString(),
+          });
         }
 
         job.processedItems++;
@@ -207,7 +214,7 @@ class CollectorManager {
       job.currentPage = page;
       job.checkpoint.currentPage = page + 1;
       job.checkpoint.processedItems = job.processedItems;
-      this.addLog('info', `Página Kitsu ${page} coletada (${items.length} animes). Total único: ${localStore.animes.size}`);
+      this.addLog('info', `Página Kitsu ${page} coletada em lote (${items.length} animes). Total único: ${localStore.animes.size}`);
 
       await localStore.persistDatasets(['animes']);
       await localStore.persistCheckpointsAndJob(job);
@@ -219,7 +226,7 @@ class CollectorManager {
 
   private async runCalendarCollection(job: CollectorJobState, signal: AbortSignal): Promise<void> {
     const now = Math.floor(Date.now() / 1000);
-    const windowSec = 86400 * 30; // 30 days
+    const windowSec = 86400 * 30;
     const items = await this.taizen.fetchAiringSchedule(now, now + windowSec, signal);
 
     for (const item of items) {
@@ -236,7 +243,6 @@ class CollectorManager {
       job.processedItems++;
     }
 
-    // Also populate today's episodes
     const todayStart = Math.floor(new Date().setHours(0,0,0,0) / 1000);
     const todayEnd = todayStart + 86400;
     const todayItems = items.filter(i => i.airingAt >= todayStart && i.airingAt <= todayEnd);
@@ -257,21 +263,21 @@ class CollectorManager {
   }
 
   private async runEntitiesCollection(job: CollectorJobState, signal: AbortSignal): Promise<void> {
-    const rawChars = await this.kitsu.fetchCharacters(0, 50, signal);
+    const rawChars = await this.kitsu.fetchCharacters(0, 100, signal);
     for (const raw of rawChars) {
       const c = normalizeKitsuCharacter(raw);
       localStore.personagens.set(c.id, c);
       job.processedItems++;
     }
 
-    const rawPeople = await this.kitsu.fetchPeople(0, 50, signal);
+    const rawPeople = await this.kitsu.fetchPeople(0, 100, signal);
     for (const raw of rawPeople) {
       const p = normalizeKitsuPerson(raw);
       localStore.pessoas.set(p.id, p);
       job.processedItems++;
     }
 
-    this.addLog('info', `Entidades Kitsu coletadas: ${rawChars.length} personagens, ${rawPeople.length} pessoas.`);
+    this.addLog('info', `Entidades Kitsu coletadas em lote: ${rawChars.length} personagens, ${rawPeople.length} pessoas.`);
     await localStore.persistDatasets(['personagens', 'pessoas']);
   }
 }

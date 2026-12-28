@@ -6,13 +6,12 @@ import fs from 'fs';
 import path from 'path';
 import { defineConfig } from 'vite';
 
-export default defineConfig(() => {
+export default defineConfig(({ command }) => {
   return {
     plugins: [
       tanstackStart(),
-      // Publica SSR, server functions e rotas /api como função da Netlify.
-      // O servidor lê data/ do disco em runtime, então os arquivos vão junto.
-      netlify({ config: { includedFiles: ['data/**'] } }),
+      // Only include Netlify plugin during build to avoid local dev proxy / edge functions connection attempts in AI Studio
+      ...(command === 'build' ? [netlify({ config: { includedFiles: ['data/**'] } })] : []),
       react(),
       tailwindcss(),
       {

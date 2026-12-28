@@ -28,7 +28,7 @@ export interface KitsuRateLimitSnapshot {
 
 export class KitsuClient {
   private lastRequestAt = 0;
-  private minIntervalMs = 250;
+  private minIntervalMs = 100;
   public totalRequests = 0;
   public totalRetries = 0;
   public lastRateLimit: KitsuRateLimitSnapshot = {
@@ -62,14 +62,14 @@ export class KitsuClient {
 
         if (res.status === 429) {
           this.totalRetries++;
-          await sleep(2000 * (attempt + 1));
+          await sleep(1500 * (attempt + 1));
           continue;
         }
         if (res.status === 404) return null;
         if (!res.ok) {
           if (attempt === 2) return null;
           this.totalRetries++;
-          await sleep(1000 * (attempt + 1));
+          await sleep(800 * (attempt + 1));
           continue;
         }
         return (await res.json()) as T;
@@ -77,7 +77,7 @@ export class KitsuClient {
         if (signal?.aborted) throw err;
         if (attempt === 2) return null;
         this.totalRetries++;
-        await sleep(1000 * (attempt + 1));
+        await sleep(800 * (attempt + 1));
       }
     }
     return null;
@@ -85,11 +85,11 @@ export class KitsuClient {
 
   public async fetchAnimePage(
     offset = 0,
-    limit = 20,
+    limit = 50,
     sort = '-popularityRank',
     filterParams?: Record<string, string>,
     signal?: AbortSignal,
-  ): Promise<{ data: any[]; meta: { count: number }; links?: { next?: string } }> {
+  ): Promise<{ data: any[]; included: any[]; meta: { count: number }; links?: { next?: string } }> {
     let url = `${KITSU_BASE}/anime?page[limit]=${limit}&page[offset]=${offset}&sort=${sort}&include=categories,productions.company`;
     if (filterParams) {
       for (const [k, v] of Object.entries(filterParams)) {
@@ -105,6 +105,7 @@ export class KitsuClient {
 
     return {
       data: json?.data ?? [],
+      included: json?.included ?? [],
       meta: { count: json?.meta?.count ?? 0 },
       links: json?.links,
     };
@@ -116,91 +117,20 @@ export class KitsuClient {
     return json?.data ?? [];
   }
 
-  public async fetchCharacters(offset = 0, limit = 20, signal?: AbortSignal): Promise<any[]> {
+  public async fetchCharacters(offset = 0, limit = 50, signal?: AbortSignal): Promise<any[]> {
     const url = `${KITSU_BASE}/characters?page[limit]=${limit}&page[offset]=${offset}&sort=-favoritesCount`;
     const json = await this.fetchJson<{ data?: any[] }>(url, signal);
     return json?.data ?? [];
   }
 
-  public async fetchPeople(offset = 0, limit = 20, signal?: AbortSignal): Promise<any[]> {
+  public async fetchPeople(offset = 0, limit = 50, signal?: AbortSignal): Promise<any[]> {
     const url = `${KITSU_BASE}/people?page[limit]=${limit}&page[offset]=${offset}`;
     const json = await this.fetchJson<{ data?: any[] }>(url, signal);
     return json?.data ?? [];
   }
-
-  public async fetchCastingsForAnime(animeId: string, signal?: AbortSignal): Promise<any[]> {
-    const url = `${KITSU_BASE}/castings?filter[media]=anime&filter[media_id]=${animeId}&include=character,person&page[limit]=50`;
-    const json = await this.fetchJson<{ data?: any[]; included?: any[] }>(url, signal);
-    const data = json?.data ?? [];
-    const included = json?.included ?? [];
-    // Map included items for easy reference
-    return data.map((casting) => {
-      const charRel = casting.relationships?.character?.data;
-      const personRel = casting.relationships?.person?.data;
-      const character = charRel ? included.find((i) => i.type === 'characters' && i.id === charRel.id) : null;
-      const person = personRel ? included.find((i) => i.type === 'people' && i.id === personRel.id) : null;
-      return {
-        ...casting,
-        character,
-        person,
-      };
-    });
-  }
-
-  public async fetchBannerForAnime(
-    anime: Pick<AnimeRecord, 'id' | 'title'>,
-    signal?: AbortSignal,
-  ): Promise<KitsuBannerRecord> {
-    const checkedAt = new Date().toISOString();
-    const searchTitle = anime.title.romaji || anime.title.english;
-    if (!searchTitle) {
-      return {
-        anilistId: anime.id,
-        idMal: null,
-        kitsuId: null,
-        slug: null,
-        matchMethod: 'none',
-        coverImage: null,
-        checkedAt,
-      };
-    }
-
-    const url = `${KITSU_BASE}/anime?filter[text]=${encodeURIComponent(searchTitle)}&page[limit]=3&fields[anime]=slug,coverImage,canonicalTitle`;
-    const json = await this.fetchJson<{ data?: any[] }>(url, signal);
-    const candidate = json?.data?.[0];
-    if (candidate) {
-      const cover = candidate.attributes?.coverImage;
-      return {
-        anilistId: anime.id,
-        idMal: null,
-        kitsuId: candidate.id,
-        slug: candidate.attributes?.slug ?? null,
-        matchMethod: 'title_search',
-        coverImage: cover
-          ? {
-              tiny: cover.tiny ?? null,
-              small: cover.small ?? null,
-              large: cover.large ?? null,
-              original: cover.original ?? null,
-            }
-          : null,
-        checkedAt,
-      };
-    }
-
-    return {
-      anilistId: anime.id,
-      idMal: null,
-      kitsuId: null,
-      slug: null,
-      matchMethod: 'none',
-      coverImage: null,
-      checkedAt,
-    };
-  }
 }
 
-export function normalizeKitsuAnime(raw: any): AnimeRecord {
+export function normalizeKitsuAnime(raw: any, includedMap?: Map<string, any>): AnimeRecord {
   const attrs = raw.attributes || {};
   const idNum = parseInt(raw.id, 10) || Math.floor(Math.random() * 1000000);
   const titles = attrs.titles || {};
@@ -230,10 +160,33 @@ export function normalizeKitsuAnime(raw: any): AnimeRecord {
   const startDateParts = attrs.startDate ? attrs.startDate.split('-') : [];
   const endDateParts = attrs.endDate ? attrs.endDate.split('-') : [];
 
+  const genres: string[] = [];
+  const studioIds: number[] = [];
+
+  const relationships = raw.relationships || {};
+  if (relationships.categories?.data && includedMap) {
+    for (const catRef of relationships.categories.data) {
+      const catObj = includedMap.get(`categories-${catRef.id}`);
+      if (catObj?.attributes?.title) {
+        genres.push(catObj.attributes.title);
+      }
+    }
+  }
+
+  if (relationships.productions?.data && includedMap) {
+    for (const prodRef of relationships.productions.data) {
+      const prodObj = includedMap.get(`productions-${prodRef.id}`);
+      const compId = prodObj?.relationships?.company?.data?.id;
+      if (compId) {
+        studioIds.push(parseInt(compId, 10));
+      }
+    }
+  }
+
   return {
     id: idNum,
     idMal: attrs.malId ? parseInt(attrs.malId, 10) : null,
-    source: 'anilist', // We keep the property name for schema compatibility with UI cards
+    source: 'anilist',
     siteUrl: `https://kitsu.io/anime/${attrs.slug || raw.id}`,
     title: {
       romaji: attrs.canonicalTitle || titles.en_jp || titles.en || null,
@@ -266,7 +219,7 @@ export function normalizeKitsuAnime(raw: any): AnimeRecord {
     isAdult: Boolean(attrs.nsfw),
     isLicensed: true,
     hashtag: null,
-    genres: [],
+    genres,
     tags: [],
     averageScore: attrs.averageRating ? Math.round(parseFloat(attrs.averageRating) * 10) : null,
     meanScore: null,
@@ -295,8 +248,8 @@ export function normalizeKitsuAnime(raw: any): AnimeRecord {
         }
       : null,
     nextAiringEpisode: null,
-    studioIds: [],
-    mainStudioIds: [],
+    studioIds,
+    mainStudioIds: studioIds.slice(0, 1),
     relations: [],
     externalLinks: [],
     updatedAt: attrs.updatedAt ? Math.floor(new Date(attrs.updatedAt).getTime() / 1000) : null,
